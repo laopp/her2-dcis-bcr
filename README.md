@@ -35,7 +35,7 @@ The study asks:
 * **HER2 status per duct.** HER2 FISH signals were counted per cell. Ducts were
   classified as non-amplified (`DCIS_noamp`), intermediate (`DCIS_int`) or
   amplified (`DCIS_amp`) with a Bayesian classifier on the signal
-  distributions (script 05).
+  distributions (script 05, Supplementary Figures 2 and 3).
 * **Expression.** About 500 cells per duct were laser-capture microdissected
   from FFPE sections and profiled with Smart-3SEQ 3' RNA sequencing. That gives
   93 samples from the six patients (6 normal, 38 DCIS_noamp, 7 DCIS_int,
@@ -95,13 +95,13 @@ results/                 outputs, not tracked
 | `analysis/02_figure2_expression_cnv_heatmaps.R` | Figure 2 | Expression in 0.5 Mb bins relative to matched normal, per chromosome, cohort-level and per patient; ERBB2 amplicon gene heatmap | `results/figure2/*.pdf` |
 | `analysis/03_cnv_calling_phylogeny_her2.Rmd` | Figures 4 and 5b | CNV calling from RNA (CNVkit + multipcf) with noise-based filtering, phylogenies (pratchet, bab, UPGMA, NJ, cellscape, pvclust), arm-level CNV frequencies in amp / non-amp / HER2-negative DCIS | `results/cnv/cn_input/<patient>_cn.input.csv`, tree and frequency plots |
 | `analysis/04_cnv_calling_phylogeny_mibc.Rmd` | supplementary (to confirm) | The same CNV workflow for the DCIS-with-microinvasion cohort | `results/cnv/mibc_cn_input/`, trees |
-| `analysis/05_fish_signal_distribution.Rmd` | supplementary (to confirm) | HER2 FISH signals/cell: reference distributions, Bayesian posterior of amplification, per-patient densities, PCA of per-region distributions | `results/fish/density_plot.pdf`, `results/fish/pca_plot.pdf` |
+| `analysis/05_fish_signal_distribution.Rmd` | Supplementary Figures 2 and 3 | HER2 FISH signals/cell: reference distributions, Bayesian posterior of amplification, per-patient densities, PCA of per-region distributions | `results/fish/density_plot.pdf`, `results/fish/pca_plot.pdf` |
 
 Figure mapping: Figure 2 = script 02, Figure 3 = script 01 (PCA and
 differential expression), Figures 4 and 5b = script 03. Script 01 section 7
-draws the CNV-count plots for Figure 4 from script 03's output. The FISH
-classification (script 05) and FISH vs. expression (script 01 section 1) go
-with Figure 1. The remaining sections feed supplementary figures.
+draws the CNV-count plots for Figure 4 from script 03's output. Script 05
+(FISH signal distribution) makes Supplementary Figures 2 and 3. The remaining
+sections feed other supplementary figures.
 
 ### Dependencies between scripts
 
