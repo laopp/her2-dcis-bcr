@@ -287,27 +287,73 @@ make_cellscape_cnv_data <- function(cn.input, tree.input) {
 }
 
 #' Tree edges with tip numbers replaced by sample labels (cellscape format).
-tree_edges <- function(tree) {
+#'
+#' @param root_tip optional tip label (e.g. the normal sample). The tree should
+#'   already be rooted on it (see root_on_sample()); the tip is then made the
+#'   top node of the cellscape tree, as in Suppl. Fig. 10, instead of a leaf
+#'   hanging off an unlabelled root.
+tree_edges <- function(tree, root_tip = NULL) {
   e <- tree$edge
   lab <- matrix(as.character(e), nrow(e))
   tip <- e <= length(tree$tip.label)
   lab[tip] <- tree$tip.label[e[tip]]
-  data.frame(source = lab[, 1], target = lab[, 2], stringsAsFactors = FALSE)
+  edges <- data.frame(source = lab[, 1], target = lab[, 2], stringsAsFactors = FALSE)
+  if (!is.null(root_tip)) {
+    root_node <- setdiff(edges$source, edges$target)
+    stopifnot(length(root_node) == 1)
+    to_root_tip <- edges$source == root_node & edges$target == root_tip
+    if (!any(to_root_tip)) stop("Tree is not rooted on '", root_tip, "'; use root_on_sample() first.")
+    edges <- rbind(data.frame(source = root_tip, target = root_node, stringsAsFactors = FALSE),
+                   edges[!to_root_tip, ])
+  }
+  edges
 }
 
-#' Interactive cellscape tree + CNV heatmap, samples coloured by k-means cluster.
+#' Root a tree on one sample (the outgroup), e.g. the matched normal.
+root_on_sample <- function(tree, sample) {
+  stopifnot(sample %in% tree$tip.label)
+  ape::root(tree, outgroup = sample, resolve.root = TRUE)
+}
+
+#' Sample type for each sample, from a table with columns `sample` and `type`.
+#' Samples whose type or name marks them as normal (NL) are labelled "Normal".
+sample_types <- function(samples, sample_type_table) {
+  type <- as.character(sample_type_table$type[match(samples, sample_type_table$sample)])
+  is_normal <- grepl("^NL|normal", type, ignore.case = TRUE) |
+    (is.na(type) & grepl("NL", samples))
+  type[is_normal] <- "Normal"
+  if (anyNA(type)) stop("No sample type for: ", paste(samples[is.na(type)], collapse = ", "))
+  type
+}
+
+#' Colours used for sample types in Suppl. Fig. 10.
+TYPE_COLOURS <- data.frame(clone_id = c("Normal", "DCIS_noamp", "DCIS_int", "DCIS_amp"),
+                           colour = c("7d7c7e", "1daf4d", "1c95f3", "7720cd"))
+
+#' Keep only segments on chromosomes up to `max_chrom` (chr1-15 for the trees
+#' in the paper).
+subset_chromosomes <- function(cn.input, max_chrom = 15) {
+  cn.input[as.integer(as.character(cn.input$chrom)) <= max_chrom, ]
+}
+
+#' Interactive cellscape tree + CNV heatmap.
 #'
-#' Sample ids must not contain "." or the plot will not render.
-plot_cellscape_tree <- function(tree, tree.input, cnv_data, k = 4, seed = NULL, ...) {
+#' Samples are coloured by `groups` (e.g. sample type, as in Suppl. Fig. 10).
+#' If `groups` is NULL they are coloured by k-means cluster (k clusters), as in
+#' the original script. Sample ids must not contain "." or the plot will not
+#' render.
+plot_cellscape_tree <- function(tree, tree.input, cnv_data, groups = NULL, k = 4,
+                                seed = NULL, root_tip = NULL, ...) {
   if (any(grepl(".", rownames(tree.input), fixed = TRUE))) {
     warning("Sample ids contain '.', cellscape will not render them.")
   }
-  if (!is.null(seed)) set.seed(seed)
-  genotype <- kmeans(tree.input, k)$cluster
-  sc_annot <- data.frame(single_cell_id = rownames(tree.input), genotype = genotype)
-  cellscape::cellscape(cnv_data = cnv_data, tree_edges = tree_edges(tree),
-                       sc_annot = sc_annot, width = 1000, height = 500,
-                       clone_title = "cluster", ...)
+  if (is.null(groups)) {
+    if (!is.null(seed)) set.seed(seed)
+    groups <- kmeans(tree.input, k)$cluster
+  }
+  sc_annot <- data.frame(single_cell_id = rownames(tree.input), genotype = groups)
+  cellscape::cellscape(cnv_data = cnv_data, tree_edges = tree_edges(tree, root_tip),
+                       sc_annot = sc_annot, width = 1000, height = 500, ...)
 }
 
 #' 1 - cosine similarity between columns, as a `dist` object (for pvclust).

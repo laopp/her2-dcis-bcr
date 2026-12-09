@@ -134,14 +134,13 @@ was changed as a result; these are notes for you to confirm.
 
 **Differs from the code as written**
 
-* D1. Suppl. Fig. 10 trees and heatmaps show chromosomes 1-15 only (the paper's
-  Methods also say only chr1-15 were used for phylogeny). Script 03 builds the
-  trees from every row of `cn.input`. Elsewhere the code keeps `[1:27, ]`,
-  which is the 27 arms of chr1-15, so the trees were probably built from a
-  table cut to those rows.
-* D2. Suppl. Fig. 10 colours the samples by type (Normal / DCIS_noamp /
-  DCIS_amp) and includes the normal sample as the root. `plot_cellscape_tree()`
-  colours by k-means cluster (k = 4), as in the original script.
+* D1. *Resolved.* Suppl. Fig. 10 trees use chromosomes 1-15 only (the paper's
+  Methods say the same), but the original script built them from every row of
+  `cn.input`. Script 03 now subsets to chr1-15 (`params$phylo_max_chrom`).
+* D2. *Resolved.* Suppl. Fig. 10 colours samples by type and draws the normal
+  sample as the root, but the original coloured them by k-means cluster. Script
+  03 now roots the trees on the normal sample and colours by type
+  (`params$colour_by = "type"`). `"kmeans"` restores the original colouring.
 * D3. Suppl. Fig. 6 colours the PCA by patient. The code calls
   `plotPCA(..., intgroup = "batch")`.
 * D4. Suppl. Fig. 7a has three groups (DCIS_noamp, DCIS_amp, IDC_amp) in one

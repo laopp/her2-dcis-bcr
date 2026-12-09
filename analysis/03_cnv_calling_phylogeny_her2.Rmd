@@ -9,6 +9,8 @@ params:
   patient_id: "21873"
   run_cnvkit_prep: false     # write the count tables for CNVkit (section 1)
   run_segmentation: false    # segment the CNVkit .cnr output (section 2)
+  phylo_max_chrom: 15        # trees use chr1-15, as in the paper (Suppl. Fig. 10)
+  colour_by: "type"          # "type" (Suppl. Fig. 10) or "kmeans" (original script)
 ---
 
 Infers arm-level copy-number variants (CNVs) from Smart-3SEQ counts and builds
@@ -107,19 +109,31 @@ plotAberration(cn.input, thres.gain = 0.2, main = patient_id, mar = c(4, 6, 5, 2
 
 ## 4. Phylogeny
 
+Trees use chromosomes 1-15 only, are rooted on the matched normal sample, and
+the tips are coloured by sample type, as in Suppl. Fig. 10. Set
+`colour_by = "kmeans"` to colour by k-means cluster as the original script did.
+
 ```{r phylogeny}
-tree.input <- t(cn.input[, -(1:5)])
+cn.tree <- subset_chromosomes(cn.input, params$phylo_max_chrom)
+tree.input <- t(cn.tree[, -(1:5)])
 phylo_data <- phyDat(tree.input, type = "USER", levels = c(-2, -1, 0, 1, 2))
-cnv_data <- make_cellscape_cnv_data(cn.input, tree.input)
+cnv_data <- make_cellscape_cnv_data(cn.tree, tree.input)
+
+# Sample types (Normal / DCIS_noamp / DCIS_int / DCIS_amp) and the normal sample
+sample.type <- read.csv(file.path(paths$cn_input_dir, "sample.type.csv"), header = TRUE)
+types <- sample_types(rownames(tree.input), sample.type)
+normal <- rownames(tree.input)[types == "Normal"]
+stopifnot(length(normal) == 1)
+groups <- if (params$colour_by == "type") types else NULL
 
 set.seed(SEED)
-treeRatchet <- pratchet(phylo_data, k = 25)
+treeRatchet <- root_on_sample(pratchet(phylo_data, k = 25), normal)
 plot.phylo(treeRatchet, main = "pratchet")
 
 # Distance-based trees, also the fallback if pratchet fails
 dm <- dist.ml(phylo_data)
 treeUPGMA <- upgma(dm)
-treeNJ <- NJ(dm)
+treeNJ <- root_on_sample(NJ(dm), normal)
 plot(treeUPGMA, main = "UPGMA")
 ```
 
@@ -130,29 +144,30 @@ trees <- bab(phylo_data)
 head(trees) # how many equally parsimonious trees
 # REVIEW: the original picked trees[i] with `i` left over from an earlier loop.
 tree_index <- 1
-treeBab <- trees[[tree_index]]
+treeBab <- root_on_sample(trees[[tree_index]], normal)
 plot.phylo(treeBab, main = paste("bab tree", tree_index))
 ```
 
-### Interactive trees with cellscape
+### Interactive trees with cellscape (Suppl. Fig. 10)
 
 ```{r cellscape}
 # REVIEW: `cnv_data` was not defined in the original HER2 script. It is built
 # the same way as in the MIBC script.
-plot_cellscape_tree(treeBab, tree.input, cnv_data, k = 4, seed = SEED, display_node_ids = FALSE)
-```
-
-```{r cellscape-coloured}
-# REVIEW: the original listed 8 clone ids for 4 colours (the colours were
-# recycled). 4 ids are used here to match k = 4.
-clone_colours <- data.frame(clone_id = as.character(1:4),
-                            colour = c("7d7c7e", "1daf4d", "1c95f3", "7720cd"))
-plot_cellscape_tree(treeBab, tree.input, cnv_data, k = 4, seed = SEED,
-                    display_node_ids = FALSE, clone_colours = clone_colours)
+if (params$colour_by == "type") {
+  plot_cellscape_tree(treeBab, tree.input, cnv_data, groups = groups, root_tip = normal,
+                      clone_title = "Type", display_node_ids = FALSE,
+                      clone_colours = TYPE_COLOURS[TYPE_COLOURS$clone_id %in% types, ])
+} else {
+  plot_cellscape_tree(treeBab, tree.input, cnv_data, k = 4, seed = SEED, root_tip = normal,
+                      clone_title = "cluster", display_node_ids = FALSE)
+}
 ```
 
 ```{r cellscape-upgma}
-plot_cellscape_tree(treeUPGMA, tree.input, cnv_data, k = 4, seed = SEED, display_node_ids = TRUE)
+# UPGMA is ultrametric and is drawn with its own root.
+plot_cellscape_tree(treeUPGMA, tree.input, cnv_data, groups = groups, k = 4, seed = SEED,
+                    clone_title = if (is.null(groups)) "cluster" else "Type",
+                    display_node_ids = TRUE)
 ```
 
 ### Hierarchical clustering with bootstrap support

@@ -98,7 +98,8 @@ plot.phylo(treeRatchet, main = "pratchet")
 ```
 
 ```{r cellscape-pratchet}
-plot_cellscape_tree(treeRatchet, tree.input, cnv_data, k = 4, seed = SEED, display_node_ids = TRUE)
+plot_cellscape_tree(treeRatchet, tree.input, cnv_data, k = 4, seed = SEED, clone_title = "cluster",
+                    display_node_ids = TRUE)
 ```
 
 ```{r distance-trees}
@@ -109,7 +110,8 @@ plot(treeUPGMA, main = "UPGMA")
 ```
 
 ```{r cellscape-upgma}
-plot_cellscape_tree(treeUPGMA, tree.input, cnv_data, k = 4, seed = SEED, display_node_ids = TRUE)
+plot_cellscape_tree(treeUPGMA, tree.input, cnv_data, k = 4, seed = SEED, clone_title = "cluster",
+                    display_node_ids = TRUE)
 ```
 
 ```{r session-info}
