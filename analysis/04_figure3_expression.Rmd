@@ -41,8 +41,8 @@ patient_levels <- c("p1", "p2", "p3", "p5", "p9", "p10")
 dds <- run_deseq(cohort$edata_DCIS_2, cohort$pdata_DCIS_2, ~ patient.id + type)
 vsd_bc <- vst(dds, blind = FALSE)
 assay(vsd_bc) <- batch_corrected_vst(vsd_bc)
-# REVIEW: Suppl. Fig. 6 is coloured by patient; the original code used batch.
-plotPCA(vsd_bc, intgroup = "batch") + labs(col = "batch")
+# Coloured by patient as in Suppl. Fig. 6 (the original code used batch).
+plotPCA(vsd_bc, intgroup = "patient.id") + labs(col = "patient")
 ```
 
 ## PCA per patient (Figure 3a)

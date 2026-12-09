@@ -41,6 +41,7 @@ samples, so the figures were probably made by running chunks interactively.
 | A13 | 06, 07 | GenVisR input columns named `variable`, `CNV`, ... | documented `cnFreq` columns |
 | A14 | 08 | only the mean 0 / sd 1 noise set was generated | both noise sets |
 | A15 | 08 QC histogram | "segment logR" drawn after logR was replaced by CN states | median-centred segment logR |
+| A17 | 04 Suppl. Fig. 6 | PCA coloured by batch | coloured by patient, as published |
 | A16 | all | `grep(patient, patients)` substring match ("1" matches "10") | exact match, warning if it selects different samples |
 
 ## B. Kept as published, but worth a second look
@@ -95,8 +96,7 @@ samples, so the figures were probably made by running chunks interactively.
 
 ## C. Still open
 
-* C1. Suppl. Fig. 6 is coloured by patient; the code colours by batch (04).
-* C2. Is the PAM-gene heatmap (07) Figure 5a?
+* C1. Is the PAM-gene heatmap (07) Figure 5a?
 
 ## D. Checked against the supplementary material
 
