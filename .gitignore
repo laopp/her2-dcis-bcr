@@ -1,0 +1,15 @@
+# Data and outputs stay out of git (patient-level data)
+data/*
+!data/README.md
+results/*
+!results/.gitkeep
+
+# R / RStudio
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj
+.Renviron
+*_cache/
+*_files/
+analysis/*.html

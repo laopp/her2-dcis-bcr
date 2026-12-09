@@ -1,0 +1,117 @@
+---
+title: "DCIS with microinvasion (MIBC cohort): CNV inference from RNA and phylogeny"
+author: "Peipei Lu"
+date: "Started May 9, 2019"
+output:
+  html_document:
+    toc: true
+params:
+  patient_id: "15783"
+  run_cnvkit_prep: false     # write the count tables for CNVkit (section 1)
+  run_segmentation: false    # segment the CNVkit .cnr output (section 2)
+  qc_sample: 1               # sample shown in the logR QC histograms
+---
+
+The same CNV workflow as `03_cnv_calling_phylogeny_her2.Rmd`, applied to the
+DCIS-with-microinvasion cohort. Two differences from the HER2 version, both
+kept from the original script:
+
+* neighbouring segments are merged only if they are exactly adjacent
+  (`merge_rule = "adjacent"`), with no same-arm requirement;
+* the segment tables carry a `.locap3.csv` suffix.
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE)
+source(here::here("config.R"))
+source(here::here("R", "utils.R"))
+source(here::here("R", "cnv_helpers.R"))
+
+library(ggplot2)
+library(gridExtra)
+library(copynumber)
+library(GenomicRanges)
+library(phangorn)
+library(cellscape)
+
+patient_id <- params$patient_id
+test_table_dir <- results_dir("cnv", "mibc_test_table")
+```
+
+## 1. Count tables for CNVkit
+
+```{r cnvkit-inputs, eval = params$run_cnvkit_prep}
+edata <- read.csv(paths$mibc_edata, header = TRUE)
+rownames(edata) <- make.names(edata[, 1], unique = TRUE)
+m <- as.matrix(edata[, -1])
+pdata <- read.csv(paths$mibc_pdata, header = TRUE)
+pdata$case <- as.character(pdata$case)
+
+ens <- read.csv(paths$ens_table, header = TRUE, row.names = 1)
+dd <- dedup_by_ensembl(m, ens)
+# REVIEW: the original made only the mean 0 / sd 1 noise set here (stored in a
+# variable misleadingly named table_noise_pt5_1pt5 but written as noise_0_1_*),
+# while section 3 also reads noise_pt5_1pt5 tables. Both sets are made here.
+write_cnvkit_inputs_with_noise(dd$counts, dd$ens$Geneid, pdata$sample,
+                               out_dir = results_dir("cnv", "cnvkit_input", "mibc"),
+                               noise_runs = NOISE_RUNS, seed = SEED)
+```
+
+## 2. Segmentation and CN calls
+
+Expects the CNVkit output in `<cnvkit_mibc_dir>/<patient>/<run>/*.cnr`.
+
+```{r segmentation, eval = params$run_segmentation}
+for (run in CN_RUNS) {
+  cnr_dir <- file.path(paths$cnvkit_mibc_dir, patient_id, run)
+  cap_cnr_files(cnr_dir)
+  test <- call_cn_segments(cnr_dir, merge_rule = "adjacent")
+  write.csv(test, file.path(test_table_dir, paste0(run, "_", patient_id, ".locap3.csv")))
+
+  if (run == "orig") {
+    # QC: logR distribution of one sample, bins vs. segments
+    i <- params$qc_sample
+    plot_logR_distribution(attr(test, "bin_log2")[[i]]$log2, attr(test, "segment_logR")[, 5 + i])
+  }
+}
+```
+
+## 3. Noise-based filtering of CN calls
+
+```{r noise-filter}
+test.table <- read_test_tables(test_table_dir, patient_id, suffix = ".locap3.csv")
+cn.input <- filter_cn_with_noise(test.table)
+plotFreq(segments = cn.input, thres.gain = 0.2, thres.loss = -0.2, main = paste(patient_id, "filtered"))
+write.csv(cn.input, results_path("cnv", "mibc_cn_input", paste0(patient_id, ".cn.input.locap3.csv")))
+```
+
+## 4. Phylogeny
+
+```{r phylogeny}
+tree.input <- t(cn.input[, -(1:5)])
+phylo_data <- phyDat(tree.input, type = "USER", levels = c(-2, -1, 0, 1, 2))
+cnv_data <- make_cellscape_cnv_data(cn.input, tree.input)
+
+# Maximum parsimony tree
+set.seed(SEED)
+treeRatchet <- pratchet(phylo_data, k = 25)
+plot.phylo(treeRatchet, main = "pratchet")
+```
+
+```{r cellscape-pratchet}
+plot_cellscape_tree(treeRatchet, tree.input, cnv_data, k = 4, seed = SEED, display_node_ids = TRUE)
+```
+
+```{r distance-trees}
+dm <- dist.ml(phylo_data)
+treeUPGMA <- upgma(dm)
+treeNJ <- NJ(dm)
+plot(treeUPGMA, main = "UPGMA")
+```
+
+```{r cellscape-upgma}
+plot_cellscape_tree(treeUPGMA, tree.input, cnv_data, k = 4, seed = SEED, display_node_ids = TRUE)
+```
+
+```{r session-info}
+sessionInfo()
+```

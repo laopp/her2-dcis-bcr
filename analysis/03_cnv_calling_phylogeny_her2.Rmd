@@ -1,0 +1,240 @@
+---
+title: "HER2 DCIS: CNV inference from RNA and phylogeny reconstruction"
+author: "Peipei Lu"
+date: "Started May 9, 2019"
+output:
+  html_document:
+    toc: true
+params:
+  patient_id: "21873"
+  run_cnvkit_prep: false     # write the count tables for CNVkit (section 1)
+  run_segmentation: false    # segment the CNVkit .cnr output (section 2)
+---
+
+Infers arm-level copy-number variants (CNVs) from Smart-3SEQ counts and builds
+phylogenies of the DCIS regions of one patient (`params$patient_id`).
+
+1. Write per-sample count tables for CNVkit: the original counts plus copies
+   with Gaussian noise added (`NOISE_RUNS` in `config.R`).
+2. Run CNVkit outside R. Then floor log2 ratios at -3, segment all samples of
+   the patient jointly with `copynumber::multipcf`, and call CN states.
+3. Keep only calls reproduced in at least one noisy run.
+4. Build trees (maximum parsimony, UPGMA, NJ) and cluster the samples.
+5. Arm-level CNV frequencies in HER2-amplified vs. non-amplified DCIS.
+6. The same for HER2-negative DCIS.
+
+Render once per patient, e.g.
+`rmarkdown::render("analysis/03_cnv_calling_phylogeny_her2.Rmd", params = list(patient_id = "2484"))`.
+Sections 1-2 are slow and off by default. Sections 3-6 start from the saved
+segment tables.
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE)
+source(here::here("config.R"))
+source(here::here("R", "utils.R"))
+source(here::here("R", "cnv_helpers.R"))
+
+library(ggplot2)
+library(reshape2)
+library(copynumber)
+library(GenomicRanges)
+library(phangorn)
+library(cellscape)
+library(GenVisR)
+library(pvclust)
+library(dendextend)
+
+patient_id <- params$patient_id
+test_table_dir <- results_dir("cnv", "test_table")
+```
+
+## 1. Count tables for CNVkit
+
+```{r cnvkit-inputs, eval = params$run_cnvkit_prep}
+edata <- read.csv(paths$cnv_her2_edata, header = TRUE)
+rownames(edata) <- make.names(edata[, 1], unique = TRUE)
+m <- as.matrix(edata[, -1])
+pdata <- read.csv(paths$cnv_her2_pdata, header = TRUE)
+pdata$patient <- as.character(pdata$patient)
+
+ens <- read.csv(paths$ens_table, header = TRUE, row.names = 1)
+dd <- dedup_by_ensembl(m, ens)
+write_cnvkit_inputs_with_noise(dd$counts, dd$ens$Geneid, pdata$cap.name,
+                               out_dir = results_dir("cnv", "cnvkit_input", "her2"),
+                               noise_runs = NOISE_RUNS, seed = SEED)
+```
+
+## 2. Segmentation and CN calls
+
+Expects the CNVkit output in `<cnvkit_her2_dir>/<patient>/<run>/*.cnr`, where
+`<run>` is `orig`, `noise_0_1` or `noise_pt5_1pt5`.
+
+```{r segmentation, eval = params$run_segmentation}
+for (run in CN_RUNS) {
+  cnr_dir <- file.path(paths$cnvkit_her2_dir, patient_id, run)
+  cap_cnr_files(cnr_dir)
+  test <- call_cn_segments(cnr_dir, merge_rule = "same_arm")
+  write.csv(test, file.path(test_table_dir, paste0(run, "_", patient_id, ".csv")))
+}
+```
+
+## 3. Noise-based filtering of CN calls
+
+```{r noise-filter}
+test.table <- read_test_tables(test_table_dir, patient_id)
+cn.input <- filter_cn_with_noise(test.table)
+write.csv(cn.input, results_path("cnv", "cn_input", paste0(patient_id, "_cn.input.csv")))
+
+plotFreq(segments = cn.input, thres.gain = 0.2, thres.loss = -0.2, main = paste(patient_id, "filtered"))
+plotAberration(cn.input, thres.gain = 0.2, main = patient_id, mar = c(4, 6, 5, 1))
+plotHeatmap(cn.input, upper.lim = 0.2, mar = c(4, 6, 5, 2), main = paste0(patient_id, "_Smart-3seq"))
+```
+
+### Drop CNVs called in only one sample
+
+```{r singleton-filter}
+# REVIEW: the original read a separate "master" table here
+# (master.test.table/512_master_cn.input.csv) instead of the cn.input made
+# above. A master file for this patient is used if one exists, otherwise the
+# table from section 3.
+master <- file.path(paths$master_test_table_dir, paste0(patient_id, "_master_cn.input.csv"))
+if (file.exists(master)) {
+  cn.input <- read.csv(master, header = TRUE, row.names = 1, stringsAsFactors = FALSE)
+}
+cn.input <- filter_singleton_cnvs(cn.input)
+plotAberration(cn.input, thres.gain = 0.2, main = patient_id, mar = c(4, 6, 5, 2))
+```
+
+## 4. Phylogeny
+
+```{r phylogeny}
+tree.input <- t(cn.input[, -(1:5)])
+phylo_data <- phyDat(tree.input, type = "USER", levels = c(-2, -1, 0, 1, 2))
+cnv_data <- make_cellscape_cnv_data(cn.input, tree.input)
+
+set.seed(SEED)
+treeRatchet <- pratchet(phylo_data, k = 25)
+plot.phylo(treeRatchet, main = "pratchet")
+
+# Distance-based trees, also the fallback if pratchet fails
+dm <- dist.ml(phylo_data)
+treeUPGMA <- upgma(dm)
+treeNJ <- NJ(dm)
+plot(treeUPGMA, main = "UPGMA")
+```
+
+### Most parsimonious trees (branch and bound)
+
+```{r bab}
+trees <- bab(phylo_data)
+head(trees) # how many equally parsimonious trees
+# REVIEW: the original picked trees[i] with `i` left over from an earlier loop.
+tree_index <- 1
+treeBab <- trees[[tree_index]]
+plot.phylo(treeBab, main = paste("bab tree", tree_index))
+```
+
+### Interactive trees with cellscape
+
+```{r cellscape}
+# REVIEW: `cnv_data` was not defined in the original HER2 script. It is built
+# the same way as in the MIBC script.
+plot_cellscape_tree(treeBab, tree.input, cnv_data, k = 4, seed = SEED, display_node_ids = FALSE)
+```
+
+```{r cellscape-coloured}
+# REVIEW: the original listed 8 clone ids for 4 colours (the colours were
+# recycled). 4 ids are used here to match k = 4.
+clone_colours <- data.frame(clone_id = as.character(1:4),
+                            colour = c("7d7c7e", "1daf4d", "1c95f3", "7720cd"))
+plot_cellscape_tree(treeBab, tree.input, cnv_data, k = 4, seed = SEED,
+                    display_node_ids = FALSE, clone_colours = clone_colours)
+```
+
+```{r cellscape-upgma}
+plot_cellscape_tree(treeUPGMA, tree.input, cnv_data, k = 4, seed = SEED, display_node_ids = TRUE)
+```
+
+### Hierarchical clustering with bootstrap support
+
+```{r pvclust}
+set.seed(SEED)
+result <- pvclust(t(tree.input) + 0.1, method.dist = cosine_dist, nboot = 100)
+
+# The label colours are specific to the patient shown in the paper figure.
+result |>
+  as.dendrogram() |>
+  set("branches_k_color", k = 3, value = c("azure4", "darkviolet", "green3")) |>
+  set("labels_colors", value = c("azure4", "green3", rep("darkviolet", 8), rep("green3", 4))) |>
+  plot()
+text(result)
+pvrect(result)
+```
+
+## 5. Arm-level CNV frequency: HER2-amplified vs. non-amplified DCIS
+
+```{r arm-frequency}
+cn.files <- read_cn_inputs(paths$cn_input_dir, n_rows = 27)
+sample.type <- read.csv(file.path(paths$cn_input_dir, "sample.type.csv"), header = TRUE)
+sample_noamp <- sample.type[grep("noamp", sample.type$type), ]
+sample_amp <- sample.type[grep("_amp", sample.type$type), ]
+
+cn.noamp <- bind_samples(cn.files, sample_noamp$sample)
+cn.amp <- bind_samples(cn.files, sample_amp$sample)
+noamp.freq <- cn_frequency(cn.noamp)
+amp.freq <- cn_frequency(cn.amp)
+
+# REVIEW: `chr_arm` (chromosome, start, end of each arm row) was used but never
+# defined in the original scripts. It is read from data/annotation/chr_arm.csv.
+chr_arm <- read.csv(paths$chr_arm, header = TRUE)
+cn.amp2 <- to_cnfreq_input(cn.amp, chr_arm)
+cn.noamp2 <- to_cnfreq_input(cn.noamp, chr_arm) # REVIEW: never created in the original
+
+# Dotted lines: the Q3 + 1.5*IQR recurrence cut-offs, as fractions.
+cnFreq(cn.amp2, genome = "hg38", CN_low_cutoff = -1, CN_high_cutoff = 1,
+       plotLayer = geom_hline(yintercept = c(0.5025, -0.5025), linetype = "dotted",
+                              color = "red", linewidth = 1))
+cnFreq(cn.noamp2, genome = "hg38", CN_low_cutoff = -1, CN_high_cutoff = 1,
+       plotLayer = geom_hline(yintercept = c(0.385, -0.385), linetype = "dotted",
+                              color = "red", linewidth = 1))
+
+amp.freq2 <- cn_frequency_long(amp.freq)
+noamp.freq2 <- cn_frequency_long(noamp.freq)
+outlier_threshold(amp.freq2$frequency) # compare with 50.25 used above
+
+plot_frequency_histogram(
+  noamp.freq2, fill = "springgreen3", published_cutoff = 38.5, cutoff_label_x = 36,
+  title = "Frequency distribution of CNVs in DCIS_noamp samples",
+  highlights = data.frame(x = c(53, 39), label_x = c(53, 39), line = TRUE,
+                          label = c("1q+ (53%)", "8p- (39%)"), colour = "red")
+)
+```
+
+## 6. Arm-level CNV frequency: HER2-negative DCIS
+
+```{r her2-neg-frequency}
+cn.files <- read_cn_inputs(paths$her2_neg_test_table)
+cn.files.comb <- lapply(cn.files, collapse_to_arms)
+
+sample.type <- read.csv(file.path(paths$her2_neg_test_table, "sample.type.csv"), header = TRUE)
+colnames(sample.type)[1] <- "sample"
+sample_DCIS <- sample.type[grep("DCIS", sample.type$type), ]
+
+cn.DCIS <- bind_samples(cn.files.comb, sample_DCIS$sample)
+cn.DCIS2 <- to_cnfreq_input(cn.DCIS, chr_arm)
+cnFreq(cn.DCIS2, genome = "hg38", CN_low_cutoff = -1, CN_high_cutoff = 1,
+       plotLayer = geom_hline(yintercept = c(0.45875, -0.45875), linetype = "dotted",
+                              color = "red", linewidth = 1))
+
+DCIS.freq2 <- cn_frequency_long(cn_frequency(cn.DCIS))
+plot_frequency_histogram(
+  DCIS.freq2, fill = "lightyellow2", published_cutoff = 45.875,
+  title = "Frequency distribution of CNVs in DCIS_neg samples",
+  highlights = data.frame(x = c(67, 67), label_x = c(64, 67), line = c(TRUE, FALSE),
+                          label = c("6q- (67%)", "11q- (67%)"), colour = "blue")
+)
+```
+
+```{r session-info}
+sessionInfo()
+```

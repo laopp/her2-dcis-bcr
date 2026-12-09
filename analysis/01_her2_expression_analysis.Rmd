@@ -1,0 +1,571 @@
+---
+title: "HER2 DCIS: Smart-3SEQ expression analysis"
+author: "Peipei Lu"
+date: "Started October 24, 2019"
+output:
+  html_document:
+    toc: true
+---
+
+Processing and downstream analysis of the Smart-3SEQ expression data: FISH vs.
+expression, PCA, differential expression between HER2-amplified and
+non-amplified DCIS, the PAM classifier, chr17q and interferon-gene heatmaps, the
+integration of the batch-4 samples, and the CNV burden per DCIS group.
+
+Sections 1-5 use the original batches; section 6 adds batch 4 and is the
+version used for the final figures. Section 6 also saves the objects that
+`02_figure2_expression_cnv_heatmaps.R` reads. Section 7 needs the per-patient
+`*_cn.input.csv` files made by `03_cnv_calling_phylogeny_her2.Rmd`.
+
+Lines marked `REVIEW:` are places where the original code was ambiguous or
+looked wrong. Each is listed in `REVIEW_NOTES.md`.
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = TRUE)
+source(here::here("config.R"))
+source(here::here("R", "utils.R"))
+
+library(ggplot2)
+library(DESeq2)
+library(FactoMineR)
+library(factoextra)
+library(gplots)
+library(pamr)
+library(limma)
+library(edgeR)
+library(dplyr)
+library(ComplexHeatmap)
+library(reshape2)
+
+dir.create(results_path("objects"), recursive = TRUE, showWarnings = FALSE)
+```
+
+## 1. HER2 FISH vs. ERBB2 expression
+
+```{r fish-correlation}
+corfile <- read.csv(paths$fish_vs_expression, header = TRUE, row.names = 1)
+ggplot(corfile, aes(x = GreenperCell, y = ERBB2)) +
+  geom_point(aes(col = type)) +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(y = "ERBB2 normalized counts", x = "ERBB2 copy number/cell",
+       title = "correlation between HER2_Smart-3seq expression and HER2_FISH counts")
+```
+
+## 2. DCIS samples from the original batches
+
+```{r load-original-batches}
+load_her2_original_batches <- function() {
+  edata <- read_counts(paths$her2_edata, n_annot = 4)
+  pdata <- read.csv(paths$her2_pdata, header = TRUE, row.names = 1)
+  pdata$patient <- as.character(pdata$patient)
+  rownames(pdata) <- pdata$cap_name
+  stopifnot(ncol(edata) == nrow(pdata))
+  colnames(edata) <- rownames(pdata)
+  list(edata = edata, pdata = pdata)
+}
+orig <- load_her2_original_batches()
+edata <- orig$edata
+pdata <- orig$pdata
+
+# DCIS only; patients 512 and 411 excluded
+index_DCIS <- grep("DCIS", pdata$type)
+edata_DCIS <- edata[, index_DCIS]
+pdata_DCIS <- pdata[index_DCIS, ]
+edata_DCIS <- without_cols(edata_DCIS, grep("512|411", colnames(edata_DCIS)))
+pdata_DCIS <- without_rows(pdata_DCIS, grep("512|411", pdata_DCIS$patient))
+
+dds_DCIS <- DESeqDataSetFromMatrix(countData = edata_DCIS, colData = pdata_DCIS,
+                                   design = ~ patient + type)
+dds_DCIS <- DESeq(dds_DCIS, parallel = TRUE)
+vsd <- vst(dds_DCIS, blind = FALSE)
+```
+
+### PCA
+
+```{r pca-original-batches}
+annot <- data.frame(patient = as.factor(pdata_DCIS$patient),
+                    type = as.factor(pdata_DCIS$type),
+                    batch = as.factor(pdata_DCIS$batch))
+m <- pca_input(assay(vsd), annot)
+
+res.pca <- PCA(m, graph = FALSE, quali.sup = 1:3)
+head(res.pca$eig[, 1:2])
+fviz_screeplot(res.pca, ncp = 10)
+fviz_pca_ind(res.pca, habillage = 2, cex = 0.7, label = "none")
+
+plot_pca_by_patient(m, pdata_DCIS$patient, n_sup = 3, add_ellipses = TRUE)
+```
+
+### Differential expression: DCIS_amp vs. DCIS_noamp
+
+```{r de-original-batches}
+vsd_mat <- assay(vsd)
+
+# REVIEW: the original called results(dds, ...) on an undefined object `dds`
+# with the level "DCIS_no_amp"; every other line uses dds_DCIS and "DCIS_noamp".
+res <- results(dds_DCIS, contrast = c("type", "DCIS_amp", "DCIS_noamp"))
+resSig <- significant_genes(res)
+```
+
+## 3. Interferon-signalling gene heatmap (exploratory)
+
+```{r interferon-genes}
+tt <- read.csv(paths$gene_pathway, header = TRUE)
+tt <- tt[tt$type == "interferon signaling", ]
+```
+
+```{r interferon-heatmap-original-batches, eval = FALSE}
+# REVIEW: not run. As written this used `pdata_DCIS_4`, which is only created in
+# section 6, against the section 2 expression matrix, so the sample order did
+# not match. The version used for the paper is in section 6.
+sigGene <- vsd_mat[rownames(vsd_mat) %in% tt$Gene.symbol, ]
+xx_order <- sample_order(pdata_DCIS_4, "type", c("DCIS_noamp", "DCIS_int", "DCIS_amp"),
+                         "patient.id", c("p1", "p2", "p3", "p5", "p9", "p10"))
+sigGene <- sigGene[, xx_order]
+sigGene <- sigGene - rowMeans(sigGene)
+# Heatmaps were drawn with ClustVis
+```
+
+## 4. PAM classifier including HER2-negative DCIS
+
+```{r load-dcis-neg}
+load_dcis_neg <- function() {
+  edata2 <- read_counts(paths$dcis_neg_edata, n_annot = 4)
+  pdata2 <- read.csv(paths$dcis_neg_pdata, header = TRUE, row.names = 1)
+  rownames(pdata2) <- pdata2$cap_name
+  colnames(edata2) <- rownames(pdata2)
+  list(edata = edata2, pdata = pdata2)
+}
+neg <- load_dcis_neg()
+edata2 <- neg$edata
+pdata2 <- neg$pdata
+```
+
+```{r pamr}
+edata_DCIS_ALL <- cbind(edata_DCIS, edata2[, grep("DCIS_neg", pdata2$type)])
+pdata_DCIS_ALL <- rbind(pdata_DCIS, pdata2[grep("DCIS_neg", pdata2$type), ])
+dds_DCIS_ALL <- DESeqDataSetFromMatrix(countData = edata_DCIS_ALL, colData = pdata_DCIS_ALL,
+                                       design = ~ type)
+dds_DCIS_ALL <- DESeq(dds_DCIS_ALL, parallel = TRUE)
+vsd_all <- assay(varianceStabilizingTransformation(dds_DCIS_ALL))
+write.csv(vsd_all, file = results_path("pamr", "pamr.DCIS.csv"))
+
+# pamr.DCIS.txt is pamr.DCIS.csv reformatted by hand for pamr.from.excel()
+# (sample-label row added). The copy used for the paper is read here.
+pamr.data <- pamr.from.excel(paths$pamr_input, 90, sample.labels = TRUE)
+
+pamr.train.fit <- pamr.train(pamr.data)
+pamr.results <- pamr.cv(pamr.train.fit, pamr.data)
+
+pamr.plotcv(pamr.results)
+pamr.confusion(pamr.results, threshold = 4.0)
+pamr.plotcvprob(pamr.results, pamr.data, threshold = 4.0)
+pamr.plotcen(pamr.train.fit, pamr.data, threshold = 4.0)
+pamr.geneplot(pamr.train.fit, pamr.data, threshold = 5.3)
+fdr.obj <- pamr.fdr(pamr.train.fit, pamr.data)
+pamr.plotfdr(fdr.obj)
+listgenes <- pamr.listgenes(pamr.train.fit, pamr.data, threshold = 4.0)
+```
+
+### Heatmap of the PAM genes across all tissue types
+
+```{r pam-heatmap}
+edata3 <- without_cols(edata, grep("512_DCIS|411_DCIS", colnames(edata)))
+pdata3 <- without_rows(pdata, grep("512_DCIS|411_DCIS", pdata$cap_name))
+edata_ALL <- cbind(edata3, edata2[, grep("neg", pdata2$type)])
+pdata_ALL <- rbind(pdata3, pdata2[grep("neg", pdata2$type), ])
+dds_ALL <- DESeqDataSetFromMatrix(countData = edata_ALL, colData = pdata_ALL, design = ~ type)
+vsd_ALL <- assay(vst(dds_ALL, blind = FALSE))
+
+pamGene <- vsd_ALL[rownames(vsd_ALL) %in% listgenes[, 1], ]
+type_order <- c("NL_neg", "NL_pos", "EN_neg", "EN_pos", "DCIS_neg", "DCIS_noamp", "DCIS_int", "DCIS_amp")
+pamGene <- pamGene[, sample_order(pdata_ALL, "type", type_order, "patient")]
+pamGene <- pamGene - rowMeans(pamGene)
+write.csv(pamGene, results_path("heatmaps", "pam_genes_all_types.csv")) # drawn with ClustVis
+```
+
+## 5. chr17q gene heatmaps per patient (DCIS, original batches)
+
+```{r chr17q}
+# Gene coordinates come from the HER2_batches table.
+# REVIEW: rows are matched by position, which assumes both tables list the same
+# genes in the same order. The check below warns if they don't.
+edata_chr <- read.csv(paths$her2_batches_edata)
+if (!identical(make.names(edata_chr$gene.name, unique = TRUE), rownames(edata_DCIS))) {
+  warning("Gene order differs between HER2_batches_edata.csv and HER2_edata_new_batches.csv; ",
+          "chr17 rows are selected by position as in the original code.")
+}
+ind_17 <- grep("chr17", edata_chr$Chr)
+chr17 <- edata_DCIS[ind_17, ]
+
+edata_DCIS_rlog <- rlog(as.matrix(edata_DCIS), blind = FALSE)
+rownames(edata_DCIS_rlog) <- rownames(edata_DCIS)
+nz_edata_DCIS <- edata_DCIS_rlog[rowSums(edata_DCIS_rlog != 0) > 0, ]
+
+nam <- rownames(chr17)[rownames(chr17) %in% rownames(nz_edata_DCIS)]
+chr17_rowm <- nz_edata_DCIS[rownames(nz_edata_DCIS) %in% nam, ]
+colnames(chr17_rowm) <- rownames(pdata_DCIS)
+
+# Keep 17q genes: everything from the first gene starting at >= 25.1 Mb.
+# REVIEW: assumes edata_17q rows are in the same order as chr17_rowm and sorted
+# by position.
+edata_17q <- edata_chr[edata_chr$gene.name %in% rownames(chr17_rowm), ]
+gene_start <- as.numeric(vapply(strsplit(as.character(edata_17q$Start), ";", fixed = TRUE),
+                                `[`, character(1), 1))
+chr17q_rowm <- chr17_rowm[min(which(gene_start >= 25100000)):nrow(chr17_rowm), ]
+
+colramp <- colorRampPalette(c("blue", "black", "yellow"))(19)
+type_order <- c("DCIS_noamp", "DCIS_int", "DCIS_amp")
+for (p in unique(pdata_DCIS$patient)) {
+  id <- patient_samples(pdata_DCIS$patient, p)
+  pdata_pp <- pdata_DCIS[id, ]
+  chr17q_pp <- center_on_reference(chr17q_rowm[, id], which(pdata_pp$type == "DCIS_noamp"))
+  chr17q_pp <- chr17q_pp[, sample_order(pdata_pp, "type", type_order)]
+  heatmap.2(as.matrix(chr17q_pp), Rowv = FALSE, Colv = FALSE, dendrogram = "none",
+            trace = "none", col = colramp, scale = "none",
+            main = paste0("patient ", p, ": chr17q gene heatmap"))
+}
+```
+
+### DCIS vs. IDC (HER2_batches data)
+
+```{r dcis-vs-idc}
+edata_b <- read_counts(paths$her2_batches_edata, n_annot = 5, name_col = 2)
+colnames(edata_b) <- sub("X", "", colnames(edata_b))
+pdata_b <- read.csv(paths$her2_batches_design, header = TRUE, row.names = 1)
+pdata_b$patient <- as.character(pdata_b$patient)
+
+drop <- grep("17181", pdata_b$patient)
+edata_b <- without_cols(edata_b, drop); pdata_b <- without_rows(pdata_b, drop)
+keep <- grep("DCIS|IDC", pdata_b$Her2.group)
+edata_b <- edata_b[, keep]; pdata_b <- pdata_b[keep, ]
+drop <- which(pdata_b$patient == "512" & pdata_b$Her2.group == "DCIS_noamp")
+edata_b <- without_cols(edata_b, drop); pdata_b <- without_rows(pdata_b, drop)
+rownames(pdata_b) <- pdata_b$cap_name
+
+dds_b <- DESeqDataSetFromMatrix(countData = edata_b, colData = pdata_b,
+                                design = ~ patient + Her2.group)
+dds_b <- DESeq(dds_b, parallel = TRUE)
+vsd_b <- vst(dds_b, blind = FALSE)
+
+m <- pca_input(assay(vsd_b), data.frame(patient = as.factor(pdata_b$patient),
+                                        type = as.factor(pdata_b$Her2.group)))
+plot_pca_by_patient(m, pdata_b$patient, n_sup = 2)
+
+res <- results(dds_b, contrast = c("Her2.group", "IDC_amp", "IDC_noamp"))
+resSig <- significant_genes(res)
+
+vsd_b_mat <- assay(vsd_b)
+sigGene <- vsd_b_mat[rownames(vsd_b_mat) %in% rownames(resSig), ]
+idc <- grep("IDC", pdata_b$Her2.group)
+pdata_1 <- pdata_b[idc, ]
+sigGene_1 <- sigGene[, idc]
+sigGene_1 <- sigGene_1[, sample_order(pdata_1, "Her2.group", c("IDC_noamp", "IDC_amp"), "patient")]
+sigGene_1 <- sigGene_1 - rowMeans(sigGene_1)
+sigGene_2 <- sigGene_1[order(match(rownames(sigGene_1), rownames(resSig))), ]
+write.csv(sigGene_2, results_path("heatmaps", "idc_amp_vs_noamp_de_genes.csv")) # drawn with ClustVis
+```
+
+## 6. Adding batch 4 (patients 19-18246 and 17-699)
+
+```{r load-batch4}
+edata_1209 <- read_counts(paths$batch4_raw_reads, n_annot = 2, name_col = 2)
+colnames(edata_1209) <- sub("X", "", colnames(edata_1209))
+pdata_1209 <- read.csv(paths$batch4_pdata, header = TRUE, row.names = 1)
+pdata_1209$patient <- as.character(pdata_1209$patient)
+
+edata_nd <- edata_1209[, !is.na(pdata_1209$year)]
+pdata_nd <- pdata_1209[!is.na(pdata_1209$year), ]
+idc <- grep("IDC", pdata_nd$type)
+edata_nd_DCIS <- without_cols(edata_nd, idc)
+pdata_nd_DCIS <- without_rows(pdata_nd, idc)
+colnames(edata_nd_DCIS) <- pdata_nd_DCIS$cap_name
+
+# NL and DCIS from the original batches.
+# REVIEW: the original took these from whatever `edata`/`pdata` were in the
+# session. They are reloaded explicitly from HER2_edata_new_batches.csv here,
+# the only table with a `type` column that has NL and DCIS samples.
+index_ND <- grep("NL|DCIS", orig$pdata$type)
+edata_ND <- orig$edata[, index_ND]
+pdata_ND <- orig$pdata[index_ND, ]
+edata_ND <- without_cols(edata_ND, grep("512|411", colnames(edata_ND)))
+
+edata_DCIS_2 <- cbind(edata_ND, edata_nd_DCIS)
+pdata_DCIS_2 <- read.csv(paths$pdata_dcis_2, header = TRUE, row.names = 1)
+stopifnot(ncol(edata_DCIS_2) == nrow(pdata_DCIS_2))
+
+# DCIS only, without the old-batch copies of patient 699
+idx_DCIS_3 <- grep("DCIS", pdata_DCIS_2$type)
+pdata_DCIS_3 <- pdata_DCIS_2[idx_DCIS_3, ]
+old_699 <- intersect(which(pdata_DCIS_3$patient == "699"), which(pdata_DCIS_3$batch != "mibc4"))
+idx_DCIS_4 <- idx_DCIS_3[setdiff(seq_along(idx_DCIS_3), old_699)]
+edata_DCIS_4 <- edata_DCIS_2[, idx_DCIS_4]
+pdata_DCIS_4 <- pdata_DCIS_2[idx_DCIS_4, ]
+
+saveRDS(list(edata_DCIS_2 = edata_DCIS_2, pdata_DCIS_2 = pdata_DCIS_2,
+             edata_DCIS_4 = edata_DCIS_4, pdata_DCIS_4 = pdata_DCIS_4),
+        results_path("objects", "dcis_batch4_integrated.rds"))
+```
+
+### Batch correction
+
+```{r batch-correction}
+dds <- DESeqDataSetFromMatrix(countData = edata_DCIS_2, colData = pdata_DCIS_2,
+                              design = ~ patient.id + type)
+dds <- DESeq(dds, parallel = TRUE)
+vsd <- vst(dds, blind = FALSE)
+
+vsd_bc <- vsd
+assay(vsd_bc) <- batch_corrected_vst(vsd)
+plotPCA(vsd_bc, intgroup = "batch") + labs(col = "batch")
+
+# The batch-corrected matrix used for the paper (same computation, saved).
+mat <- as.matrix(read.csv(paths$batch_corrected_mat, header = TRUE, row.names = 1))
+stopifnot(ncol(mat) == nrow(pdata_DCIS_2))
+```
+
+### DE on batch-corrected pseudo-counts and the interferon-gene heatmap
+
+```{r de-batch-corrected}
+# REVIEW: 2^VST is rounded and used as counts for DESeq2. This is not a
+# standard approach (VST is not exactly log2 of counts). Kept as published.
+mat2 <- round(2^mat, digits = 0)
+mat2 <- mat2[, grep("DCIS", pdata_DCIS_2$type)]
+pdata_mat <- pdata_DCIS_2[grep("DCIS", pdata_DCIS_2$type), ]
+drop <- intersect(grep("699", pdata_mat$patient), grep("b1|b2", pdata_mat$batch))
+mat2 <- without_cols(mat2, drop)
+pdata_mat <- without_rows(pdata_mat, drop)
+
+dds_mat <- DESeqDataSetFromMatrix(countData = mat2, colData = pdata_mat,
+                                  design = ~ patient.id + type)
+dds_mat <- DESeq(dds_mat, parallel = TRUE)
+vsd_mat <- assay(vst(dds_mat, blind = FALSE))
+
+# REVIEW: as in the original, the DE results come from `dds` (NL + DCIS, not
+# batch-corrected), not from `dds_mat`. Check which one the paper reports.
+res <- results(dds, contrast = c("type", "DCIS_amp", "DCIS_noamp"))
+resSig <- significant_genes(res)
+
+sigGene <- vsd_mat[rownames(vsd_mat) %in% tt$Gene.symbol, ]
+sigGene <- sigGene[, sample_order(pdata_mat, "type", c("DCIS_noamp", "DCIS_int", "DCIS_amp"),
+                                  "patient.id", c("p1", "p2", "p3", "p5", "p9", "p10"))]
+sigGene <- sigGene - rowMeans(sigGene)
+write.csv(sigGene, results_path("heatmaps", "interferon_genes_dcis.csv")) # drawn with ClustVis
+```
+
+### PCA per patient on the batch-corrected matrix
+
+```{r pca-batch-corrected}
+# REVIEW: the original built `m` from all columns of `mat` (NL + DCIS) but took
+# the labels from pdata_DCIS_4 (DCIS only), so rows and labels did not line up.
+# Here `mat` is subset to the pdata_DCIS_4 samples.
+annot <- data.frame(patient = as.factor(pdata_DCIS_4$patient.id),
+                    type = as.factor(pdata_DCIS_4$type),
+                    batch = as.factor(pdata_DCIS_4$batch))
+m <- pca_input(mat[, idx_DCIS_4], annot)
+plot_pca_by_patient(m, pdata_DCIS_4$patient, n_sup = 3, pointsize = 8,
+                    theme = theme(text = element_text(size = 30),
+                                  axis.title = element_text(size = 25),
+                                  axis.text.x = element_text(size = 0),
+                                  axis.text.y = element_text(size = 0),
+                                  legend.text = element_text(size = 18),
+                                  legend.title = element_text(size = 20)))
+```
+
+### Including HER2-negative DCIS
+
+```{r include-dcis-neg}
+neg_idx <- grep("neg", pdata2$type)
+edata_DCIS_ALL <- cbind(edata_DCIS_2, edata2[, neg_idx])
+pdata_DCIS_ALL <- rbind(pdata_DCIS_2, pdata2[neg_idx, 1:6])
+
+dds_neg <- DESeqDataSetFromMatrix(countData = edata_DCIS_ALL, colData = pdata_DCIS_ALL,
+                                  design = ~ type)
+dds_neg <- DESeq(dds_neg, parallel = TRUE)
+vsd_neg <- vst(dds_neg, blind = FALSE)
+mat_neg <- batch_corrected_vst(vsd_neg)
+assay(vsd_neg) <- mat_neg
+plotPCA(vsd_neg, intgroup = "batch") + labs(col = "batch")
+
+dcis <- grep("DCIS", pdata_DCIS_ALL$type)
+drop <- intersect(grep("699", pdata_DCIS_ALL$patient[dcis]), grep("b1|b2", pdata_DCIS_ALL$batch[dcis]))
+keep <- dcis[setdiff(seq_along(dcis), drop)]
+pdata_mat_neg <- pdata_DCIS_ALL[keep, ]
+
+# REVIEW: the original ordered the columns of the full NL + DCIS matrix by an
+# index computed on the DCIS-only subset, so the columns were mismatched.
+# The matrix is subset to the same DCIS samples first here.
+sigGene <- mat_neg[rownames(mat_neg) %in% tt$Gene.symbol, keep]
+sigGene <- sigGene[, sample_order(pdata_mat_neg, "type",
+                                  c("DCIS_neg", "DCIS_noamp", "DCIS_int", "DCIS_amp"), "patient.id",
+                                  c("p1", "p2", "p3", "p5", "p9", "p10", "p11", "p12", "p13",
+                                    "p14", "p15", "p16", "p17", "p18", "p19", "p20"))]
+sigGene <- sigGene - rowMeans(sigGene)
+write.csv(sigGene, results_path("heatmaps", "interferon_genes_dcis_with_neg.csv"))
+```
+
+### Including IDC: interferon-stimulated gene heatmap
+
+```{r include-idc}
+edata_IDC <- read.csv(paths$idc_edata, header = TRUE)
+pdata_DCIS_2_IDC <- read.csv(paths$pdata_dcis_2_idc, header = TRUE, row.names = 1)
+edata_DCIS_2_IDC <- cbind(edata_DCIS_2, edata_IDC[, -1])
+
+dds_idc <- DESeqDataSetFromMatrix(countData = edata_DCIS_2_IDC, colData = pdata_DCIS_2_IDC,
+                                  design = ~ patient.id + type)
+dds_idc <- DESeq(dds_idc, parallel = TRUE)
+vsd_idc <- vst(dds_idc, blind = FALSE)
+plotPCA(vsd_idc, intgroup = "batch") + labs(col = "batch")
+
+# REVIEW: the original indexed `mat`, which at that point held the DCIS_neg
+# matrix (different samples), with the IDC sample table. The batch-corrected
+# matrix for the IDC data set is computed here instead.
+mat_IDC_all <- batch_corrected_vst(vsd_idc)
+sel <- grep("DCIS|IDC", pdata_DCIS_2_IDC$type)
+mat_IDC <- mat_IDC_all[, sel]
+pdata_mat_IDC <- pdata_DCIS_2_IDC[sel, ]
+drop <- intersect(grep("699", pdata_mat_IDC$patient), grep("b1|b2", pdata_mat_IDC$batch))
+mat_IDC <- without_cols(mat_IDC, drop)
+pdata_mat_IDC <- without_rows(pdata_mat_IDC, drop)
+
+# REVIEW: the original matched against rownames(tt), which are row numbers,
+# not gene symbols, so it selected no genes. tt$Gene.symbol is used here.
+tt_IDC <- mat_IDC[rownames(mat_IDC) %in% tt$Gene.symbol, ]
+ord <- sample_order(pdata_mat_IDC, "type",
+                    c("DCIS_noamp", "DCIS_int", "DCIS_amp", "IDC_noamp", "IDC_amp"),
+                    "patient.id", c("p1", "p2", "p3", "p5", "p9", "p10"))
+xx <- pdata_mat_IDC[ord, ]
+sigGene <- tt_IDC[, ord]
+sigGene <- sigGene - rowMeans(sigGene)
+xx$order <- seq_len(nrow(xx))
+# REVIEW: the original renamed DCIS_amp/IDC_amp to *_tamp here. On an ordered
+# factor that gives NA (and a warning), and the legend below lists the *_amp
+# names, so the renaming is dropped.
+```
+
+```{r isg-heatmap, fig.width = 12, fig.height = 8}
+# Column blocks are fixed sample counts from the paper's data set (97 samples).
+stopifnot(ncol(sigGene) == 97)
+blocks <- list(DCIS_noamp = 1:39, DCIS_amp = 40:84, IDC_noamp = 85:89, IDC_amp = 90:97)
+ht_list <- NULL
+for (b in names(blocks)) {
+  cols <- blocks[[b]]
+  ht <- Heatmap(as.matrix(sigGene[, cols]), cluster_columns = FALSE,
+                clustering_method_rows = "ward.D2",
+                column_names_gp = gpar(fontsize = 2), row_names_gp = gpar(fontsize = 10),
+                column_order = order(as.numeric(xx$order[cols])), column_title = b,
+                top_annotation = HeatmapAnnotation(patient = as.character(xx$patient.id[cols])))
+  ht_list <- if (is.null(ht_list)) ht else ht_list + ht
+}
+draw(ht_list, ht_gap = unit(1.2, "mm"))
+
+patient_colours <- c(p1 = "dodgerblue3", p2 = "brown4", p3 = "aquamarine4",
+                     p5 = "purple4", p9 = "lightsalmon2", p10 = "indianred4")
+ha <- HeatmapAnnotation(
+  patient = as.character(xx$patient.id), type = as.character(xx$type),
+  annotation_legend_param = list(type = list(at = c("DCIS_noamp", "DCIS_amp", "IDC_noamp", "IDC_amp")),
+                                 patient = list(at = names(patient_colours))),
+  col = list(patient = patient_colours)
+)
+ht <- Heatmap(as.matrix(sigGene), cluster_columns = FALSE, clustering_method_rows = "ward.D2",
+              column_names_gp = gpar(fontsize = 2), row_names_gp = gpar(fontsize = 10),
+              column_order = order(as.numeric(xx$order)), top_annotation = ha)
+draw(ht, ht_gap = unit(1.2, "mm"))
+```
+
+### limma batch correction (exploratory, not used)
+
+```{r limma-batch, eval = FALSE}
+# Not run: the original notes say this method did not work well. A full-rank
+# design is needed for batch correction, and only one case has DCIS_int and
+# IDC samples, so those are removed.
+drop <- grep("int|IDC", pdata_DCIS_2$type)
+edata_limma <- without_cols(edata_DCIS_2, drop)
+pdata_limma <- without_rows(pdata_DCIS_2, drop)
+batch <- as.factor(pdata_limma$batch)
+type <- as.factor(pdata_limma$type)
+patient <- as.factor(pdata_limma$patient.id)
+design <- model.matrix(~ patient + type)
+
+y <- calcNormFactors(DGEList(counts = edata_limma))
+logCPM <- cpm(y, log = TRUE, prior.count = 0.1)
+logCPM_no_batch <- removeBatchEffect(logCPM, batch = batch, design = design)
+
+m <- pca_input(logCPM_no_batch, data.frame(patient, type, batch))
+res.pca <- PCA(m, graph = FALSE, quali.sup = 1:3)
+fviz_pca_ind(res.pca, habillage = 2, cex = 0.7, label = "none", pointsize = 4) + pca_theme()
+```
+
+## 7. Number of CNVs per DCIS group
+
+Uses the per-patient `*_cn.input.csv` files from `03_cnv_calling_phylogeny_her2.Rmd`.
+
+```{r cnv-burden}
+cn_files <- list.files(paths$cn_input_dir, pattern = "_cn\\.input\\.csv$", full.names = TRUE)
+segs <- lapply(cn_files, function(f) {
+  x <- read.csv(f, header = TRUE, row.names = 1)[1:27, ]
+  colnames(x) <- sub(".locap3", "", sub("X", "", colnames(x)))
+  calls <- x[, -(1:5)]
+  out <- data.frame(patient = sub("_cn.input.csv", "", basename(f)),
+                    sample = colnames(calls),
+                    n.segs = colSums(calls != 0),
+                    n.segs.15 = colSums(calls[which(x$chrom <= 15), ] != 0), # REVIEW: original indexed file 1 for every patient
+                    stringsAsFactors = FALSE)
+  out <- out[grep("DCIS", out$sample), ]
+  out$type <- "DCIS"
+  out
+})
+segs.all <- do.call(rbind, segs)
+
+# DCIS group from the sample table, plus seven samples missing from it.
+supp.type <- data.frame(
+  cap_name = c("15615_DCIS1", "2484_DCIS2", "2484_DCIS3", "2484_DCIS5", "2484_DCIS12", "2484_DCIS13", "2484_DCIS17"),
+  type = c("DCIS_noamp", "DCIS_noamp", "DCIS_amp", "DCIS_amp", "DCIS_int", "DCIS_int", "DCIS_int"),
+  stringsAsFactors = FALSE
+)
+hit <- match(segs.all$sample, as.character(pdata_DCIS_2$cap_name))
+segs.all$type[!is.na(hit)] <- as.character(pdata_DCIS_2$type[hit[!is.na(hit)]])
+hit <- match(segs.all$sample, supp.type$cap_name)
+segs.all$type[!is.na(hit)] <- supp.type$type[hit[!is.na(hit)]]
+
+id.table <- c("21873" = "patient 1", "15615" = "patient 2", "2484" = "patient 3",
+              "699" = "patient 5", "2216" = "patient 9", "18246" = "patient 10")
+segs.all$patient <- unname(id.table[segs.all$patient])
+stopifnot(!anyNA(segs.all$patient))
+
+segs.all$DCIS_group <- factor(segs.all$type, levels = c("DCIS_noamp", "DCIS_int", "DCIS_amp"), ordered = TRUE)
+segs.all$patient <- factor(segs.all$patient, levels = unname(id.table), ordered = TRUE)
+write.csv(segs.all, results_path("cnv", "cnv_count_per_sample.csv"), row.names = FALSE)
+
+ggplot(segs.all, aes(x = DCIS_group, y = n.segs, fill = DCIS_group)) +
+  ylab("Number of CNVs") +
+  geom_boxplot() +
+  geom_jitter(shape = 16, position = position_jitter(0.2)) +
+  facet_wrap(~ patient) +
+  theme(axis.title.x = element_blank(), axis.text.x = element_blank(),
+        axis.ticks.x = element_blank(), axis.title.y = element_text(size = 14),
+        axis.text.y = element_text(size = 15), text = element_text(size = 20)) +
+  scale_fill_manual(values = c("springgreen3", "dodgerblue1", "purple2"))
+```
+
+### Share of CNVs unique to noamp, unique to amp, or shared
+
+```{r cnv-shared}
+sp <- read.csv(paths$segments_percent, header = TRUE)
+sp <- sp[19:36, ] # rows for the ">= 2 CNVs" definition
+sp$patient <- gsub("p", "patient ", sp$patient)
+sp$patient <- factor(sp$patient, levels = unname(id.table), ordered = TRUE)
+sp$type.of.CNVs <- factor(sp$type.of.CNVs, levels = c("DCIS_noamp-uniq", "DCIS_amp-uniq", "shared"), ordered = TRUE)
+
+ggplot(sp, aes(x = patient, y = percent, fill = type.of.CNVs)) + xlab("") +
+  geom_bar(position = "fill", stat = "identity") +
+  scale_y_continuous(labels = scales::percent_format()) +
+  ylab("CNVs_percentage") +
+  theme(axis.title.y = element_text(size = 18), axis.text.x = element_text(size = 12),
+        axis.text.y = element_text(size = 12), legend.title = element_text(size = 12)) +
+  scale_fill_hue()
+```
+
+```{r session-info}
+sessionInfo()
+```
