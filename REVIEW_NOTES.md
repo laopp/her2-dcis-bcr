@@ -30,7 +30,7 @@ samples, so the figures were probably made by running chunks interactively.
 | A2 | 04 PCA per patient (Fig. 3a) | `m` from all NL + DCIS columns of `mat`, labels from the DCIS-only table | `mat` subset to the same DCIS samples |
 | A3 | 04 Suppl. Fig. 7a | indexed a matrix holding different samples (the DCIS_neg set) | batch-corrected VST of the DCIS + IDC data set |
 | A4 | 04 Suppl. Fig. 7a | genes selected with `rownames(tt)` (row numbers → no genes) | interferon gene symbols (the published figure shows them) |
-| A5 | 04 Suppl. Fig. 7a | `DCIS_amp` → `DCIS_tamp` on an ordered factor gave `NA` | renaming dropped |
+| A5 | 04 Suppl. Fig. 7a | `DCIS_amp` → `DCIS_tamp` on an ordered factor gave `NA`; DCIS_int and IDC_noamp samples included | renaming dropped; only DCIS_noamp, DCIS_amp and IDC_amp, as in the published figure |
 | A6 | 03 per-patient heatmaps | NL columns taken from the unsorted sample table after sorting | NL columns identified on the sorted columns |
 | A7 | 03 all-patient heatmap | ERBB2 line drawn at twice its position | both plots use Mb |
 | A8 | 03 | only the first patient (21873) plotted | all patients |
@@ -96,9 +96,7 @@ samples, so the figures were probably made by running chunks interactively.
 ## C. Still open
 
 * C1. Suppl. Fig. 6 is coloured by patient; the code colours by batch (04).
-* C2. Suppl. Fig. 7a shows DCIS_noamp, DCIS_amp and IDC_amp only; the code
-  also keeps DCIS_int and IDC_noamp samples (04).
-* C3. Is the PAM-gene heatmap (07) Figure 5a?
+* C2. Is the PAM-gene heatmap (07) Figure 5a?
 
 ## D. Checked against the supplementary material
 

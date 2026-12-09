@@ -91,16 +91,15 @@ vsd_idc <- vst(run_deseq(cbind(cohort$edata_DCIS_2, edata_IDC[, -1]), pdata_idc,
 # REVIEW: the original indexed a matrix holding different samples here; the
 # batch-corrected VST of this data set is used instead.
 mat_idc <- batch_corrected_vst(vsd_idc)
-sel <- grep("DCIS|IDC", pdata_idc$type)
+# Suppl. Fig. 7a shows DCIS_noamp, DCIS_amp and IDC_amp only (the original
+# code also kept DCIS_int and IDC_noamp samples).
+fig_types <- c("DCIS_noamp", "DCIS_amp", "IDC_amp")
+sel <- which(pdata_idc$type %in% fig_types)
 pd <- pdata_idc[sel, ]
 drop <- old_batch_699(pd)
 mat_idc <- without_cols(mat_idc[, sel], drop)
 pd <- without_rows(pd, drop)
-
-# REVIEW: Suppl. Fig. 7a shows DCIS_noamp, DCIS_amp and IDC_amp only; this
-# keeps the samples of the original code (it also had DCIS_int and IDC_noamp).
-ord <- sample_order(pd, "type", c("DCIS_noamp", "DCIS_int", "DCIS_amp", "IDC_noamp", "IDC_amp"),
-                    "patient.id", patient_levels)
+ord <- sample_order(pd, "type", fig_types, "patient.id", patient_levels)
 xx <- pd[ord, ]
 sigGene <- centred_gene_matrix(mat_idc, isg, ord)
 
@@ -108,7 +107,7 @@ patient_colours <- c(p1 = "dodgerblue3", p2 = "brown4", p3 = "aquamarine4",
                      p5 = "purple4", p9 = "lightsalmon2", p10 = "indianred4")
 ha <- HeatmapAnnotation(
   patient = as.character(xx$patient.id), type = as.character(xx$type),
-  annotation_legend_param = list(type = list(at = c("DCIS_noamp", "DCIS_amp", "IDC_noamp", "IDC_amp")),
+  annotation_legend_param = list(type = list(at = fig_types),
                                  patient = list(at = names(patient_colours))),
   col = list(patient = patient_colours)
 )
