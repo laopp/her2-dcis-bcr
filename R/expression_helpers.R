@@ -35,15 +35,6 @@ dcis_original_batches <- function(orig) {
        pdata = without_rows(pdata, grep("512|411", pdata$patient)))
 }
 
-#' HER2-negative patients (DCIS_neg and their normals).
-load_dcis_neg <- function() {
-  edata <- read_counts(paths$dcis_neg_edata, n_annot = 4)
-  pdata <- read.csv(paths$dcis_neg_pdata, header = TRUE, row.names = 1)
-  rownames(pdata) <- pdata$cap_name
-  colnames(edata) <- rownames(pdata)
-  list(edata = edata, pdata = pdata)
-}
-
 #' The six-patient HER2 cohort used for the paper: NL + DCIS from the original
 #' batches plus the batch-4 DCIS (patients 19-18246 and 17-699).
 #'

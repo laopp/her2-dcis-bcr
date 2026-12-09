@@ -65,19 +65,6 @@ orig_merge_her2 <- function(test) {
   }
   test
 }
-orig_merge_mibc <- function(test) {
-  i=1;
-  while(i<nrow(test)) {
-    if (all(test[i,6:ncol(test)]==test[i+1,6:ncol(test)]) & test$chrom[i]==test$chrom[i+1] &
-        (test$end.pos[i]+1)==test$start.pos[i+1]) {
-      test$end.pos[i]=test$end.pos[i+1]
-      test = test[-(i+1),];
-      i=i-1;
-    }
-    i=i+1
-  }
-  test
-}
 orig_noise_filter <- function(test.table) {
   final_noise_CN <- list()
   final_noise_CN[[1]] <- test.table[[1]][, 6:ncol(test.table[[1]])]
@@ -194,10 +181,8 @@ for (rep in 1:25) {
     expect_equal(new, orig_discretize(logr))
   })
 
-  test_that("merge_adjacent_segments matches both original loops", {
-    expect_equal(merge_adjacent_segments(tt, "same_arm"), orig_merge_her2(tt))
-    adj <- tt; adj$start.pos[-1] <- ifelse(runif(nrow(adj) - 1) < 0.6, adj$end.pos[-nrow(adj)] + 1, adj$start.pos[-1])
-    expect_equal(merge_adjacent_segments(adj, "adjacent"), orig_merge_mibc(adj))
+  test_that("merge_adjacent_segments matches the original loop", {
+    expect_equal(merge_adjacent_segments(tt), orig_merge_her2(tt))
   })
 
   test_that("filter_cn_with_noise matches the original noise filter", {

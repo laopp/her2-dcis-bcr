@@ -35,15 +35,12 @@ paths <- list(
   her2_edata             = data_path("expression", "HER2_edata_new_batches.csv"),
   her2_pdata             = data_path("expression", "HER2_pdata_new_batches.csv"),
   her2_batches_edata     = data_path("expression", "HER2_batches_edata.csv"),   # has gene.name/Chr/Start/End columns
-  dcis_neg_edata         = data_path("expression", "DCIS_neg_edata.csv"),
-  dcis_neg_pdata         = data_path("expression", "DCIS_neg_pdata.csv"),
   batch4_raw_reads       = data_path("expression", "batch4_raw_reads.csv"),
   batch4_pdata           = data_path("expression", "batch4_pdata.csv"),
   pdata_dcis_2           = data_path("expression", "pdata_DCIS_2_new_FISH_adj.csv"),
   batch_corrected_mat    = data_path("expression", "mat.csv"),
   idc_edata              = data_path("expression", "IDC_edata.csv"),
   pdata_dcis_2_idc       = data_path("expression", "pdata_DCIS_2_IDC_includ.csv"),
-  pamr_input             = data_path("expression", "pamr.DCIS.txt"),
   figure2_edata          = data_path("expression", "edata1.csv"),
   figure2_pdata          = data_path("expression", "pdata1.csv"),
 
@@ -60,12 +57,7 @@ paths <- list(
   cn_input_dir           = data_path("cnv", "cn_input"),                       # *_cn.input.csv + sample.type.csv
   segments_percent       = data_path("cnv", "cn_input", "segments_percent.csv"),
   master_test_table_dir  = data_path("cnv", "master_test_table"),
-  her2_neg_test_table    = data_path("cnv", "her2_neg_test_table"),            # *cn.input.csv + sample.type.csv
-
-  # --- CNV inference (microinvasion / MIBC cohort) ----------------------------
-  mibc_edata             = data_path("cnv", "mibc", "edata_order.csv"),
-  mibc_pdata             = data_path("cnv", "mibc", "pdata_order.csv"),
-  cnvkit_mibc_dir        = data_path("cnv", "mibc", "cnvkit")                  # <patient>/<run>/*.cnr
+  her2_neg_test_table    = data_path("cnv", "her2_neg_test_table")             # *cn.input.csv + sample.type.csv
 )
 
 # Noise settings used to make the perturbed count tables for CNVkit. A CNV call
@@ -77,7 +69,7 @@ NOISE_RUNS <- list(
 )
 CN_RUNS <- c("orig", names(NOISE_RUNS))
 
-# Seed for the stochastic steps (Gaussian noise, pratchet, kmeans, pvclust).
+# Seed for the stochastic steps (Gaussian noise, pratchet, pvclust).
 # The original runs were not seeded, so reruns reproduce the method, not the
 # exact random draws behind the published figures.
 SEED <- 20191024

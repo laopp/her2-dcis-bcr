@@ -16,9 +16,6 @@ Abbreviations: `G:` = `Google Drive/`, `HP` = `G:/HER2 project/`,
 | `expression/HER2_edata_new_batches.csv` | 01 | `HP/HER2 paper/102419/` |
 | `expression/HER2_pdata_new_batches.csv` | 01 | `HP/HER2 paper/102419/` |
 | `expression/HER2_batches_edata.csv` | 03 | `HP/HER2_batchs/data_files/edata.csv` |
-| `expression/DCIS_neg_edata.csv` | 01 | `HP/Her2_neg_low/DCIS_neg_noamp_103018/data_file/edata.csv` |
-| `expression/DCIS_neg_pdata.csv` | 01 | `HP/Her2_neg_low/DCIS_neg_noamp_103018/data_file/pdata.csv` |
-| `expression/pamr.DCIS.txt` | 07 | `HP/HER2 paper/102419/pamr.DCIS.txt` |
 | `expression/batch4_raw_reads.csv` | 01 | `G:/DCIS microinvasion/MIBC_batch2_101519/data/200207.raw_reads.csv` |
 | `expression/batch4_pdata.csv` | 01 | `G:/DCIS microinvasion/MIBC_batch2_101519/data/pdata_batch4.csv` |
 | `expression/pdata_DCIS_2_new_FISH_adj.csv` | 01 | `B4/` |
@@ -28,23 +25,19 @@ Abbreviations: `G:` = `Google Drive/`, `HP` = `G:/HER2 project/`,
 | `expression/edata1.csv`, `expression/pdata1.csv` | 03 | working folder of `cnv_HER2.R` |
 | `annotation/gene_pathway.csv` | 04 | `HP/HER2 paper/102419/` |
 | `annotation/hg38_chrom_sizes.txt` | 03 | `MP/HER2 project/HER2_old batches/` |
-| `annotation/ENStable.csv` | 05, 08 | `G:/DCIS microinvasion/CNV analysis/permutation test/import-rna/` |
+| `annotation/ENStable.csv` | 05 | `G:/DCIS microinvasion/CNV analysis/permutation test/import-rna/` |
 | `annotation/chr_arm.csv` | 06, 07 | **not in the original scripts**, see below |
 | `cnv/her2_old_batches/edata.csv`, `pdata.csv` | 05 | `MP/HER2 project/HER2_old batches/` |
 | `cnv/her2_old_batches/cnvkit/<patient>/<run>/*.cnr` | 05 | CNVkit output (working folder) |
 | `cnv/cn_input/*_cn.input.csv`, `sample.type.csv`, `segments_percent.csv` | 05, 06 | `B4/cn.input/` |
 | `cnv/master_test_table/<patient>_master_cn.input.csv` | 05 | `MP/HER2 project/master.test.table/` |
 | `cnv/her2_neg_test_table/*cn.input.csv`, `sample.type.csv` | 07 | `MP/HER2_neg samples/test.table/` |
-| `cnv/mibc/edata_order.csv`, `pdata_order.csv` | 08 | `G:/DCIS microinvasion/CNV analysis/20180124 data files_microinvasion/` |
-| `cnv/mibc/cnvkit/<patient>/<run>/*.cnr` | 08 | CNVkit output (working folder) |
 
 `<run>` is `orig`, `noise_0_1` or `noise_pt5_1pt5`.
 
-Section 2 of scripts 05 and 08 writes segment tables to
-`results/cnv/test_table/` and `results/cnv/mibc_test_table/`. To start from the
-tables used for the paper, copy them there from
-`MP/HER2 project/HER2_old batches/test.table/<run>_<patient>.csv` and
-`/Volumes/common/exome.complete/AP24/RNA_expression_breast/mibc_project/test.table/<run>_<patient>.locap3.csv`.
+Section 2 of script 05 writes segment tables to `results/cnv/test_table/`. To
+start from the tables used for the paper, copy them there from
+`MP/HER2 project/HER2_old batches/test.table/<run>_<patient>.csv`.
 
 ## `annotation/chr_arm.csv`
 

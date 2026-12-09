@@ -107,26 +107,19 @@ discretize_cn <- function(v) {
 
 #' Merge neighbouring segments that carry the same calls in every sample.
 #'
-#' rule = "adjacent" (MIBC script): same chromosome and end + 1 == next start.
-#' rule = "same_arm" (HER2 script): same chromosome and arm, and
-#'   `(abs(end + 1) - next_start) <= 1e6`.
+#' Joinable = same chromosome and arm, and `(abs(end + 1) - next_start) <= 1e6`.
 #'   REVIEW: `abs()` wraps only `end + 1`, so for sorted segments the left side
 #'   is always negative and the 1 Mb gap limit never applies: any two
 #'   neighbouring segments on the same arm with identical calls are merged. The
 #'   intent was probably `abs(end + 1 - next_start) <= 1e6`. Kept as published.
-merge_adjacent_segments <- function(test, rule = c("same_arm", "adjacent")) {
-  rule <- match.arg(rule)
+merge_adjacent_segments <- function(test) {
   cn_cols <- 6:ncol(test)
   i <- 1
   while (i < nrow(test)) {
     same_calls <- all(test[i, cn_cols] == test[i + 1, cn_cols])
     same_chr <- test$chrom[i] == test$chrom[i + 1]
-    joinable <- if (rule == "adjacent") {
-      (test$end.pos[i] + 1) == test$start.pos[i + 1]
-    } else {
-      test$arm[i] == test$arm[i + 1] &
-        (abs(test$end.pos[i] + 1) - test$start.pos[i + 1]) <= 1000000
-    }
+    joinable <- test$arm[i] == test$arm[i + 1] &
+      (abs(test$end.pos[i] + 1) - test$start.pos[i + 1]) <= 1000000
     if (same_calls & same_chr & joinable) {
       test$end.pos[i] <- test$end.pos[i + 1]
       test <- test[-(i + 1), ]
@@ -140,11 +133,9 @@ merge_adjacent_segments <- function(test, rule = c("same_arm", "adjacent")) {
 #' Joint segmentation of all samples of one patient and discrete CN calls.
 #'
 #' @param cnr_dir folder with the *-locap3.cnr files of one run
-#' @param merge_rule passed to merge_adjacent_segments()
 #' @return multipcf table (chrom, arm, start.pos, end.pos, n.probes, samples...)
 #'   with CN states in the sample columns
-call_cn_segments <- function(cnr_dir, gamma = 20, min_length = 1e7,
-                             merge_rule = c("same_arm", "adjacent")) {
+call_cn_segments <- function(cnr_dir, gamma = 20, min_length = 1e7) {
   cnr.log2 <- read_cnr_log2(cnr_dir)
   call.logR <- cnr_to_logR(cnr.log2)
   call.wins <- copynumber::winsorize(data = call.logR, verbose = FALSE)
@@ -159,7 +150,7 @@ call_cn_segments <- function(cnr_dir, gamma = 20, min_length = 1e7,
   # Remove segments shorter than 10 Mb, many of which are poorly called.
   index.rm <- which((test$end.pos - test$start.pos) < min_length)
   test <- test[!seq_len(nrow(test)) %in% index.rm, ]
-  test <- merge_adjacent_segments(test, rule = merge_rule)
+  test <- merge_adjacent_segments(test)
 
   attr(test, "bin_log2") <- attr(cnr.log2, "bins")
   attr(test, "segment_logR") <- segment_logR
@@ -338,18 +329,12 @@ subset_chromosomes <- function(cn.input, max_chrom = 15) {
 
 #' Interactive cellscape tree + CNV heatmap.
 #'
-#' Samples are coloured by `groups` (e.g. sample type, as in Suppl. Fig. 10).
-#' If `groups` is NULL they are coloured by k-means cluster (k clusters), as in
-#' the original script. Sample ids must not contain "." or the plot will not
+#' Samples are coloured by `groups` (sample type, as in Suppl. Fig. 10).
+#' Sample ids must not contain "." or the plot will not
 #' render.
-plot_cellscape_tree <- function(tree, tree.input, cnv_data, groups = NULL, k = 4,
-                                seed = NULL, root_tip = NULL, ...) {
+plot_cellscape_tree <- function(tree, tree.input, cnv_data, groups, root_tip = NULL, ...) {
   if (any(grepl(".", rownames(tree.input), fixed = TRUE))) {
     warning("Sample ids contain '.', cellscape will not render them.")
-  }
-  if (is.null(groups)) {
-    if (!is.null(seed)) set.seed(seed)
-    groups <- kmeans(tree.input, k)$cluster
   }
   sc_annot <- data.frame(single_cell_id = rownames(tree.input), genotype = groups)
   cellscape::cellscape(cnv_data = cnv_data, tree_edges = tree_edges(tree, root_tip),

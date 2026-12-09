@@ -9,7 +9,6 @@ params:
   run_cnvkit_prep: false     # write the count tables for CNVkit (section 1)
   run_segmentation: false    # segment the CNVkit .cnr output (section 2)
   phylo_max_chrom: 15        # trees use chr1-15, as in the paper (Suppl. Fig. 10)
-  colour_by: "type"          # "type" (Suppl. Fig. 10) or "kmeans" (original script)
   tree_method: "bab"         # "bab" (branch and bound) or "pratchet"
   tree_index: 1              # which of several equally parsimonious bab trees
 ---
@@ -79,7 +78,7 @@ Expects the CNVkit output in `<cnvkit_her2_dir>/<patient>/<run>/*.cnr`, where
 for (run in CN_RUNS) {
   cnr_dir <- file.path(paths$cnvkit_her2_dir, patient_id, run)
   cap_cnr_files(cnr_dir)
-  test <- call_cn_segments(cnr_dir, merge_rule = "same_arm")
+  test <- call_cn_segments(cnr_dir)
   write.csv(test, file.path(test_table_dir, paste0(run, "_", patient_id, ".csv")))
 }
 ```
@@ -115,8 +114,7 @@ plotAberration(cn.input, thres.gain = 0.2, main = patient_id, mar = c(4, 6, 5, 2
 
 Maximum-parsimony tree on chr1-15, rooted on the normal sample, tips coloured
 by sample type. `params$tree_method = "pratchet"` uses the parsimony ratchet
-instead of branch and bound (faster for many samples);
-`params$colour_by = "kmeans"` colours by k-means cluster as the original script did.
+instead of branch and bound (faster for many samples).
 
 ```{r phylogeny}
 cn.tree <- subset_chromosomes(cn.input, params$phylo_max_chrom)
@@ -142,14 +140,9 @@ plot.phylo(tree, main = paste(patient_id, params$tree_method))
 ```
 
 ```{r cellscape}
-if (params$colour_by == "type") {
-  plot_cellscape_tree(tree, tree.input, cnv_data, groups = types, root_tip = normal,
-                      clone_title = "Type", display_node_ids = FALSE,
-                      clone_colours = TYPE_COLOURS[TYPE_COLOURS$clone_id %in% types, ])
-} else {
-  plot_cellscape_tree(tree, tree.input, cnv_data, k = 4, seed = SEED, root_tip = normal,
-                      clone_title = "cluster", display_node_ids = FALSE)
-}
+plot_cellscape_tree(tree, tree.input, cnv_data, groups = types, root_tip = normal,
+                    clone_title = "Type", display_node_ids = FALSE,
+                    clone_colours = TYPE_COLOURS[TYPE_COLOURS$clone_id %in% types, ])
 ```
 
 ### Hierarchical clustering with bootstrap support (Methods: AU p >= 95%)

@@ -1,77 +1,27 @@
 ---
-title: "Figure 5: DCIS from HER2-positive vs. HER2-negative patients"
+title: "Figure 5b: CNVs in DCIS from HER2-negative patients"
 author: "Peipei Lu"
 output:
   html_document:
     toc: true
 ---
 
-Compares non-amplified DCIS of the HER2-positive patients with DCIS of
-HER2-negative patients (`DCIS_neg`).
+Arm-level CNV frequencies in DCIS of HER2-negative patients (`DCIS_neg`).
 
 | Output | Paper |
 |---|---|
-| PAM classifier DCIS_neg vs. HER2-positive DCIS; heatmap of the PAM genes across tissue types | not in the paper (Figure 5a is the ECM-gene heatmap, made outside these scripts) |
 | Arm-level CNV frequency in DCIS_neg | Figure 5b |
 | CNV calls per HER2-negative patient | Suppl. Fig. 15 (from `05_cnv_calling_phylogeny.Rmd` run on these patients) |
 
-Needs `results/objects/expression_data.rds` (`01_prepare_expression_data.R`),
-`data/expression/pamr.DCIS.txt`, and the HER2-negative CNV tables in
-`data/cnv/her2_neg_test_table/`.
+Needs the HER2-negative CNV tables in `data/cnv/her2_neg_test_table/`.
 
 ```{r setup, include = FALSE}
 knitr::opts_chunk$set(echo = TRUE, message = FALSE)
 source(here::here("config.R"))
 source(here::here("R", "utils.R"))
-source(here::here("R", "expression_helpers.R"))
 source(here::here("R", "cnv_helpers.R"))
 library(ggplot2)
-library(pamr)
 library(GenVisR)
-
-expr <- readRDS(results_path("objects", "expression_data.rds"))
-neg <- expr$neg
-```
-
-## PAM classifier
-
-```{r pamr}
-neg_dcis <- grep("DCIS_neg", neg$pdata$type)
-dds <- run_deseq(cbind(expr$dcis$edata, neg$edata[, neg_dcis]),
-                 rbind(expr$dcis$pdata, neg$pdata[neg_dcis, ]), ~ type)
-write.csv(SummarizedExperiment::assay(DESeq2::varianceStabilizingTransformation(dds)),
-          results_path("figure5", "pamr.DCIS.csv"))
-
-# pamr.DCIS.txt is pamr.DCIS.csv reformatted by hand for pamr.from.excel()
-# (sample-label row added). The copy used for the paper is read here.
-pamr.data <- pamr.from.excel(paths$pamr_input, 90, sample.labels = TRUE)
-pamr.fit <- pamr.train(pamr.data)
-pamr.results <- pamr.cv(pamr.fit, pamr.data)
-
-pamr.plotcv(pamr.results)
-pamr.confusion(pamr.results, threshold = 4.0)
-pamr.plotcvprob(pamr.results, pamr.data, threshold = 4.0)
-pamr.plotcen(pamr.fit, pamr.data, threshold = 4.0)
-pamr.geneplot(pamr.fit, pamr.data, threshold = 5.3)
-pamr.plotfdr(pamr.fdr(pamr.fit, pamr.data))
-listgenes <- pamr.listgenes(pamr.fit, pamr.data, threshold = 4.0)
-```
-
-## PAM genes across tissue types
-
-```{r pam-heatmap}
-orig <- expr$orig
-drop <- grep("512_DCIS|411_DCIS", orig$pdata$cap_name)
-neg_all <- grep("neg", neg$pdata$type)
-pdata_ALL <- rbind(without_rows(orig$pdata, drop), neg$pdata[neg_all, ])
-vsd_ALL <- vst_matrix(run_deseq(cbind(without_cols(orig$edata, grep("512_DCIS|411_DCIS", colnames(orig$edata))),
-                                      neg$edata[, neg_all]),
-                                pdata_ALL, ~ type, fit = FALSE))
-
-ord <- sample_order(pdata_ALL, "type", c("NL_neg", "NL_pos", "EN_neg", "EN_pos", "DCIS_neg",
-                                         "DCIS_noamp", "DCIS_int", "DCIS_amp"), "patient")
-write.csv(centred_gene_matrix(vsd_ALL, listgenes[, 1], ord),
-          results_path("figure5", "pam_genes_all_types.csv")) # heatmap drawn with ClustVis
 ```
 
 ## CNVs in HER2-negative DCIS (Figure 5b)

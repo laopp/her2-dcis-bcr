@@ -13,11 +13,11 @@ Original file → new script(s):
 
 | Original | Now |
 |---|---|
-| `HER2 sketch.Rmd` | `01_prepare_expression_data.R` (loading), `02` (FISH vs. expression), `03` (chr17q heatmaps), `04` (Figure 3), `06` (CNV counts, Figure 4a-b), `07` (PAM, not in the paper) |
+| `HER2 sketch.Rmd` | `01_prepare_expression_data.R` (loading), `02` (FISH vs. expression), `03` (chr17q heatmaps), `04` (Figure 3), `06` (CNV counts, Figure 4a-b); PAM classifier removed (not in the paper) |
 | `cnv_HER2.R` | `03_figure2_chr17_heatmaps.R` |
 | `CNV prediction in RNA data.Rmd` | `05_cnv_calling_phylogeny.Rmd`, `06` (Figure 4d), `07` (Figure 5b) |
 | `FISH probability.Rmd` | `02_fish_her2_status.Rmd` |
-| `phylogeny reconstruction_mibc.Rmd` | `08_mibc_cnv_phylogeny.Rmd` |
+| `phylogeny reconstruction_mibc.Rmd` | removed (microinvasion cohort, not in the paper); its `cnv_data` construction is reused in 05 |
 
 ## A. Fixes that may change an output — please check
 
@@ -34,13 +34,11 @@ samples, so the figures were probably made by running chunks interactively.
 | A6 | 03 per-patient heatmaps | NL columns taken from the unsorted sample table after sorting | NL columns identified on the sorted columns |
 | A7 | 03 all-patient heatmap | ERBB2 line drawn at twice its position | both plots use Mb |
 | A8 | 03 | only the first patient (21873) plotted | all patients |
-| A9 | 05 | `cnv_data` undefined; `trees[i]` used a leftover `i` | `cnv_data` built as in the MIBC script; `params$tree_index` |
+| A9 | 05 | `cnv_data` undefined; `trees[i]` used a leftover `i` | `cnv_data` built as in the microinvasion script; `params$tree_index` |
 | A10 | 05 | always read `512_master_cn.input.csv` | `<patient>_master_cn.input.csv` if present, else the §3 table |
-| A11 | 05 Suppl. Fig. 10 | trees on all chromosomes, coloured by k-means | chr1-15 (paper Methods), rooted on the normal sample, coloured by type; `params$colour_by = "kmeans"` restores the original |
+| A11 | 05 Suppl. Fig. 10 | trees on all chromosomes, coloured by k-means | chr1-15 (paper Methods), rooted on the normal sample, coloured by type |
 | A12 | 06, 07 | `chr_arm` never defined; `cn.noamp2` never created | `chr_arm` from `data/annotation/chr_arm.csv` |
 | A13 | 06, 07 | GenVisR input columns named `variable`, `CNV`, ... | documented `cnFreq` columns |
-| A14 | 08 | only the mean 0 / sd 1 noise set was generated | both noise sets |
-| A15 | 08 QC histogram | "segment logR" drawn after logR was replaced by CN states | median-centred segment logR |
 | A17 | 04 Suppl. Fig. 6 | PCA coloured by batch | coloured by patient, as published |
 | A16 | all | `grep(patient, patients)` substring match ("1" matches "10") | exact match, warning if it selects different samples |
 
@@ -53,8 +51,6 @@ samples, so the figures were probably made by running chunks interactively.
   0.04) still counts as a supporting call. `round(x)` may have been intended.
 * B2. In the HER2 merge rule `(abs(end + 1) - next_start) <= 1e6`, `abs()`
   wraps only `end + 1`, so the 1 Mb gap limit never applies.
-* B3. HER2 (05) and MIBC (08) merge segments differently (same arm, any gap
-  vs. exactly adjacent). Both kept via `merge_rule`.
 * B4. In the noise projection `seg_length` is `end - start`; GRanges widths are
   `end - start + 1`.
 * B5. `collapse_to_arms()` (07) never re-averages the last two rows of a table
@@ -94,16 +90,12 @@ samples, so the figures were probably made by running chunks interactively.
 
 **Randomness**
 
-* B18. Noise tables, `pratchet`, `kmeans` and `pvclust` were not seeded in the
+* B18. Noise tables, `pratchet` and `pvclust` were not seeded in the
   original runs. `SEED` in `config.R` makes new runs repeatable.
 
 ## C. Still open
 
-* C1. Figure 5a has no code here. Its legend: mean-centred expression of ECM
-  organization/interaction genes in NL_neg, NL_pos, DCIS_neg and DCIS_noamp,
-  picked by ToppFun from the genes up in DCIS_noamp vs. DCIS_neg. No script
-  runs that DE contrast. The PAM-gene heatmap in 07 is not Figure 5a: it uses
-  pamr genes and also shows EN, DCIS_int and DCIS_amp.
+Nothing.
 
 ## D. Checked against the supplementary material
 
@@ -112,7 +104,14 @@ loss ≤ 1.75, two noise runs, ≥ 2 of 3), Suppl. Table 1 (see B14), the region
 labels in Suppl. Fig. 4, the interferon genes in Suppl. Fig. 7a (A4), and the
 recurrent-arm labels in Figures 4d and 5b.
 
-## E. Removed: exploratory code not used in the paper
+## E. Removed: code not used in the paper
+
+* `phylogeny reconstruction_mibc.Rmd` (DCIS-with-microinvasion cohort), with
+  its "exactly adjacent" segment-merge rule and data paths.
+* The PAM classifier (pamr) of DCIS_neg vs. HER2-positive DCIS and its gene
+  heatmap. It is not Figure 5a (different genes; also shows EN, DCIS_int and
+  DCIS_amp), so the HER2-negative expression data are no longer loaded.
+* Colouring trees by k-means cluster (the paper colours by sample type).
 
 * DCIS vs. IDC comparison on the HER2_batches data (PCA per patient, DE
   IDC_amp vs. IDC_noamp), and the related design file.

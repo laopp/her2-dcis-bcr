@@ -91,25 +91,18 @@ results/                     outputs, not tracked
 
 | Script | Paper | What it does |
 |---|---|---|
-| `01_prepare_expression_data.R` | | Loads and combines the Smart-3SEQ data sets (original batches, batch 4, HER2-negative patients) and the batch-corrected matrix; saves `results/objects/expression_data.rds` |
+| `01_prepare_expression_data.R` | | Loads and combines the Smart-3SEQ data sets (original batches and batch 4) and the batch-corrected matrix; saves `results/objects/expression_data.rds` |
 | `02_fish_her2_status.Rmd` | Fig. 1d; Suppl. Figs. 2-4; Suppl. Table 1 | FISH vs. ERBB2 expression; signal/cell distributions; Bayesian probability of a cell being amplified; PCA of per-region distributions |
 | `03_figure2_chr17_heatmaps.R` | Fig. 2 | Expression in 0.5 Mb bins relative to matched normal, per chromosome and per patient; ERBB2-amplicon and 17q gene heatmaps |
 | `04_figure3_expression.Rmd` | Fig. 3; Suppl. Figs. 6, 7a | Batch correction, PCA per patient, DE DCIS_amp vs. DCIS_noamp, interferon-stimulated genes |
 | `05_cnv_calling_phylogeny.Rmd` | Fig. 4c; Suppl. Figs. 5, 10 | Per patient: CNVkit input, multi-sample segmentation, noise filter, CNV calls, phylogeny |
 | `06_figure4_cnv_burden.Rmd` | Fig. 4a, 4b, 4d | CNVs per DCIS group, unique vs. shared CNVs, arm-level CNV frequencies |
-| `07_figure5_her2_negative.Rmd` | Fig. 5b | CNV frequencies in HER2-negative DCIS; also a PAM classifier vs. HER2-negative DCIS that is not in the paper |
-| `08_mibc_cnv_phylogeny.Rmd` | | The same CNV workflow for the DCIS-with-microinvasion cohort |
-
-Not produced by this code: Fig. 5a (ECM genes from DE of DCIS_noamp vs. DCIS_neg
-and ToppFun), Suppl. Fig. 1 (FISH image analysis), the ISG
-scores in Suppl. Figs. 7b and 8, the WGS side of Suppl. Fig. 9, Suppl. Fig. 11
-(MYC) and the cBioPortal views in Suppl. Figs. 13-14. Heatmaps marked "drawn
-with ClustVis" are exported as matrices for [ClustVis](https://biit.cs.ut.ee/clustvis/).
+| `07_figure5_her2_negative.Rmd` | Fig. 5b | Arm-level CNV frequencies in HER2-negative DCIS |
 
 ### Data flow
 
 ```
-data/expression ──> 01 ──> expression_data.rds ──> 03, 04, 06, 07
+data/expression ──> 01 ──> expression_data.rds ──> 03, 04, 06
 data/fish ─────────> 02
 CNVkit .cnr ──────> 05 (per patient) ──> <patient>_cn.input.csv ──> 06
 data/cnv/her2_neg_test_table ──> 07
@@ -147,7 +140,7 @@ To check the helpers against the original code:
 ## R packages
 
 CRAN: here, rmarkdown, knitr, ggplot2, reshape2, dplyr, plyr, stringr, purrr,
-gridExtra, scales, FactoMineR, factoextra, gplots, pamr, phangorn, pvclust,
+gridExtra, scales, FactoMineR, factoextra, gplots, phangorn, pvclust,
 dendextend, ggfortify, RMThreshold.
 Bioconductor: DESeq2, limma, edgeR, ComplexHeatmap, SummarizedExperiment,
 BiocParallel, GenomicRanges, IRanges, S4Vectors, copynumber, GenVisR, cellscape.
@@ -160,7 +153,7 @@ Package versions used for the paper were not recorded. Each Rmd ends with
 
 ## Reproducibility notes
 
-* The noise tables, `pratchet`, `kmeans` and `pvclust` are random. The
+* The noise tables, `pratchet` and `pvclust` are random. The
   original runs were not seeded, so reruns reproduce the method, not the exact
   random draws. `SEED` in `config.R` makes new runs repeatable.
 * The DE in the code uses DESeq2; the paper's Methods also describe a linear

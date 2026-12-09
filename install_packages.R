@@ -4,7 +4,7 @@
 
 cran <- c("here", "rmarkdown", "knitr", "testthat", "remotes", "BiocManager",
           "ggplot2", "reshape2", "dplyr", "plyr", "stringr", "purrr", "gridExtra",
-          "FactoMineR", "factoextra", "gplots", "pamr", "phangorn", "pvclust",
+          "FactoMineR", "factoextra", "gplots", "phangorn", "pvclust",
           "dendextend", "ggfortify", "scales")
 bioc <- c("DESeq2", "limma", "edgeR", "ComplexHeatmap", "SummarizedExperiment",
           "BiocParallel", "GenomicRanges", "IRanges", "S4Vectors", "copynumber",
