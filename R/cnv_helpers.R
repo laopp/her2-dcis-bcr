@@ -487,3 +487,11 @@ plot_frequency_histogram <- function(freq_long, fill, title, published_cutoff,
                    axis.text.y = ggplot2::element_text(size = 20),
                    plot.title = ggplot2::element_text(size = 20))
 }
+
+#' GenVisR gain/loss frequency plot of an arm x sample CN matrix, with the
+#' recurrence cut-off (a fraction) drawn as dotted lines.
+plot_arm_frequency <- function(cn, chr_arm, cutoff) {
+  GenVisR::cnFreq(to_cnfreq_input(cn, chr_arm), genome = "hg38", CN_low_cutoff = -1, CN_high_cutoff = 1,
+                  plotLayer = ggplot2::geom_hline(yintercept = c(cutoff, -cutoff), linetype = "dotted",
+                                                  color = "red", linewidth = 1))
+}

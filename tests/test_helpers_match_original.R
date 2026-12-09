@@ -259,3 +259,57 @@ test_that("without_cols behaves like x[, -idx] but keeps everything for empty id
 })
 
 cat("All equivalence checks passed.\n")
+
+# ---- FISH helpers ---------------------------------------------------------------
+source(here::here("R", "fish_helpers.R"))
+
+orig_fish_posterior <- function(nc_table, amp_table) {
+  priorP <- c(0.5, 0.5)
+  marginP <- rep(0, 11)
+  prob_list <- list(nc_table, amp_table)
+  for (n in 0:10){
+    P <- 0
+    for (i in 1:length(prob_list)){
+      if (n %in% prob_list[[i]]$signal){
+        P <- prob_list[[i]][n,3] * priorP[i]
+      }
+      else{
+        P <- 0
+      }
+      marginP[n] <- marginP[n] + P
+    }
+  }
+  marginP[10] <- 0.000000001
+  marginP <- round(marginP/sum(marginP), digits = 8)
+  prob.density <- Reduce(function(x,y) {merge(x, y, by = "signal", all = TRUE)}, list(nc_table, amp_table))
+  colnames(prob.density) <- c("signal", "nc_counts", "nc_prob", "amp_counts", "amp_prob")
+  prob.density[is.na(prob.density)] <- 0
+  postP <- data.frame(signal <- seq(0,10), nc <- rep(0,11), amp <- rep(0,11))
+  colnames(postP) <- c("signal", "nc", "amp")
+  for (n in 0:10){
+    postP$nc[n+1] <- round(prob.density$nc_prob[which(prob.density$signal==n)] * priorP[1] /marginP[n+1], digits = 2)
+    postP$amp[n+1] <- round(prob.density$amp_prob[which(prob.density$signal==n)] * priorP[2] /marginP[n+1], digits = 2)
+  }
+  postP$nc[is.na(postP$nc)] <- 0
+  postP
+}
+orig_signal_table <- function(green) {
+  t <- data.frame(signal=seq(0,10), counts=as.numeric(0), probability=as.numeric(0))
+  for (i in 1:nrow(t)) t$counts[i] <- length(which(green==t$signal[i]))
+  for (i in 1:nrow(t)) t$probability[i] <- round(t$counts[i]/colSums(t)[2], digits = 2)
+  t
+}
+
+test_that("FISH signal tables and posterior match the original", {
+  for (k in 1:20) {
+    g_nc <- sample(0:8, 400, TRUE, prob = c(1, 3, 8, 5, 3, 1, .5, .2, .1))
+    g_amp <- sample(0:10, 400, TRUE)
+    nc <- signal_table(g_nc); amp <- signal_table(g_amp)
+    expect_equal(nc, orig_signal_table(g_nc))
+    expect_equal(amp, orig_signal_table(g_amp))
+    new <- posterior_table(nc, amp, c(0.5, 0.5), marginal_as_published(list(nc, amp), c(0.5, 0.5)))
+    expect_equal(new, orig_fish_posterior(nc, amp))
+  }
+})
+
+cat("FISH checks passed.\n")

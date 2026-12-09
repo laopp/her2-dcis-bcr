@@ -1,0 +1,146 @@
+---
+title: "HER2 status of each DCIS region from FISH"
+author: "Peipei Lu"
+output:
+  html_document:
+    toc: true
+---
+
+Classifies cells and DCIS regions as HER2 non-amplified or amplified from the
+per-cell ERBB2 (green) FISH signal counts, and checks FISH against expression.
+
+| Output | Paper |
+|---|---|
+| ERBB2 expression vs. FISH signal per region | Figure 1d |
+| Signal/cell density, reference non-amplified vs. amplified | Suppl. Fig. 2 |
+| Signal/cell density per region, per patient | Suppl. Fig. 3 |
+| PCA of per-region signal distributions | Suppl. Fig. 4 |
+| Posterior probability non-amplified / amplified | Suppl. Table 1 |
+
+Inputs: the `*_probe_rates.csv` files (cell id, green, red, yellow) in
+`data/fish/probe_rates/` and `data/fish/average_FISH.csv`. Independent of the
+other scripts.
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE)
+source(here::here("config.R"))
+source(here::here("R", "fish_helpers.R"))
+library(ggplot2)
+library(ggfortify)
+```
+
+## ERBB2 expression vs. FISH (Figure 1d)
+
+```{r fish-vs-expression}
+corfile <- read.csv(paths$fish_vs_expression, header = TRUE, row.names = 1)
+ggplot(corfile, aes(x = GreenperCell, y = ERBB2)) +
+  geom_point(aes(col = type)) +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(y = "ERBB2 normalized counts", x = "ERBB2 copy number/cell",
+       title = "correlation between HER2_Smart-3seq expression and HER2_FISH counts")
+```
+
+## Reference distributions (Suppl. Fig. 2)
+
+```{r reference}
+pr <- read_probe_rates(paths$fish_probe_rates_dir)
+
+# Reference regions, kept as published.
+# REVIEW: entries with "-" can never match (see reference_cells()), and
+# "02216_aa14_DCIS1" looks like a typo for "02216_a14_DCIS1".
+nc_regions <- c("699_a10_DCIS3", "699_a10_DCIS12", "699_a10_DCIS28", "699_a10_DCIS29", "699_a10_DCIS30",
+                "699_a10_DCIS34", "15615_g39_DCIS3", "2484_d22_DCIS8", "02216_aa14_DCIS1", "02216_a14_DCIS2",
+                "02216_a14_DCIS3", "02216_a14_DCIS4", "02216_a14_DCIS5", "02216_a14_DCIS6", "02216_a14_DCIS7",
+                "02216_a24_DCIS15", "18246_b13_DCIS16", "18246_b10_DCIS19")
+amp_regions <- c("02216_a14_DCIS8", "02216_a14_DCIS12", "02216_a14_DCIS14", "2484_d18_DCIS9", "2484_d22_DCIS13",
+                 "2484_d18_DCIS10", "2484_d18_DCIS8", "15615-g39_DCIS8", "15615-g39_DCIS9", "15615-g39_DCIS10",
+                 "15615-g39_DCIS11", "21873_b52-DCIS3", "21873_b52-DCIS4", "21873_b52-DCIS5", "21873_b52-DCIS13",
+                 "18246_b25_DCIS3", "18246_b25_DCIS5", "18246_b13_DCIS8", "18246_b13_DCIS13", "18246_b13_DCIS14",
+                 "18246_b13_DCIS15", "18246_b10_DCIS23", "699_a10_DCIS1", "699_a10_DCIS21", "699_a10_DCIS22",
+                 "699_a10_DCIS23", "699_a10_DCIS25", "699_a10_DCIS26", "699_a10_DCIS27")
+pr_nc <- reference_cells(pr, nc_regions)
+pr_amp <- reference_cells(pr, amp_regions)
+
+pr_nc$class <- as.factor("DCIS_noamp")
+pr_amp$class <- as.factor("DCIS_amp")
+dd <- offset_densities(rbind(pr_nc, pr_amp), "class")
+plot_offset_densities(dd, "class", "HER2 signal/cell", "probability density", alpha = 0.5)
+```
+
+## Posterior probability per signal count (Suppl. Table 1)
+
+```{r posterior}
+prior <- c(0.5, 0.5) # P(non-amplified), P(amplified)
+nc_table <- signal_table(pr_nc$green)
+amp_table <- signal_table(pr_amp$green)
+
+postP <- posterior_table(nc_table, amp_table, prior,
+                         marginal_as_published(list(nc_table, amp_table), prior))
+postP$class <- ifelse(postP$amp > postP$nc, "amp", "no_amp")
+postP
+write.csv(postP, results_path("fish", "posterior_probability.csv"), row.names = FALSE)
+```
+
+## Signal density per region (Suppl. Fig. 3)
+
+```{r density-patients}
+# File-name prefix of each patient's regions.
+# REVIEW: "02484" and "00699" are zero-padded, unlike "2484_" / "699_" above.
+fish_patients <- c(p1 = "21873", p2 = "15615", p3 = "02484", p5 = "00699", p9 = "02216", p10 = "18246")
+pr_pp <- lapply(fish_patients, function(id) pr[grep(id, names(pr))])
+empty <- names(pr_pp)[lengths(pr_pp) == 0]
+if (length(empty) > 0) stop("No FISH files match patient(s) ", paste(empty, collapse = ", "))
+
+cells_pp <- lapply(pr_pp, function(regions) {
+  out <- do.call(rbind, Map(function(x, nm) transform(x, sample = gsub("\\..*", "", region_name(nm))),
+                            regions, names(regions)))
+  out$sample <- as.factor(out$sample)
+  out
+})
+
+pdf(results_path("fish", "density_plot.pdf"))
+for (p in names(cells_pp)) {
+  print(plot_offset_densities(offset_densities(cells_pp[[p]], "sample"), "sample",
+                              "ERBB2 signal/cell", "density", alpha = 0.3, title = p))
+}
+dev.off()
+```
+
+## PCA of per-region signal distributions (Suppl. Fig. 4)
+
+```{r pca}
+# HER2 group of each region, in the column order of region_distributions().
+type <- list(
+  p1 = c("DCIS_noamp", "DCIS_noamp", "DCIS_noamp", "DCIS_noamp", "DCIS_noamp", "DCIS_amp", "DCIS_amp",
+         "DCIS_noamp", "DCIS_amp", "DCIS_amp", "DCIS_amp", "DCIS_noamp"),
+  p2 = c("DCIS_amp", "DCIS_amp", "DCIS_amp", "DCIS_noamp", "DCIS_amp", "DCIS_amp", "DCIS_amp"),
+  p3 = c("DCIS_amp", "DCIS_amp", "DCIS_amp", "DCIS_int", "DCIS_int", "DCIS_int", "DCIS_noamp",
+         "DCIS_noamp", "DCIS_noamp", "DCIS_noamp"),
+  p5 = c("DCIS_amp", "DCIS_noamp", "DCIS_amp", "DCIS_amp", "DCIS_amp", "DCIS_amp", "DCIS_amp", "DCIS_amp",
+         "DCIS_amp", "DCIS_noamp", "DCIS_noamp", "DCIS_noamp", "DCIS_noamp", "DCIS_int", "DCIS_int",
+         "DCIS_int", "DCIS_noamp", "DCIS_noamp", "DCIS_int"),
+  p9 = c("DCIS_noamp", "DCIS_amp", "DCIS_amp", "DCIS_amp", "DCIS_noamp", "DCIS_noamp", "DCIS_noamp",
+         "DCIS_noamp", "DCIS_noamp", "DCIS_noamp", "DCIS_amp", "DCIS_noamp", "DCIS_noamp", "DCIS_amp",
+         "DCIS_amp"),
+  p10 = c("DCIS_noamp", "DCIS_amp", "DCIS_amp", "DCIS_amp", "DCIS_noamp", "DCIS_noamp", "DCIS_amp",
+          "DCIS_amp", "DCIS_amp", "DCIS_noamp", "DCIS_amp", "DCIS_amp", "DCIS_amp", "DCIS_amp", "DCIS_amp",
+          "DCIS_amp", "DCIS_amp", "DCIS_amp", "DCIS_noamp")
+)
+
+pdf(results_path("fish", "pca_plot.pdf"))
+for (p in names(pr_pp)) {
+  tt <- t(region_distributions(pr_pp[[p]]))[-1, ]
+  tt <- tt[, colSums(tt) > 0]
+  if (nrow(tt) != length(type[[p]])) {
+    stop(sprintf("%s: %d regions but %d HER2 group labels", p, nrow(tt), length(type[[p]])))
+  }
+  m <- cbind.data.frame(tt, type = type[[p]])
+  pca_res <- prcomp(m[, 1:(ncol(m) - 1)], scale. = TRUE)
+  print(autoplot(pca_res, data = m, colour = "type", label = TRUE, shape = FALSE) + ggtitle(p))
+}
+dev.off()
+```
+
+```{r session-info}
+sessionInfo()
+```

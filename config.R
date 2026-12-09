@@ -32,11 +32,9 @@ paths <- list(
   # --- Smart-3SEQ expression data -------------------------------------------
   fish_vs_expression     = data_path("fish", "average_FISH.csv"),
   fish_probe_rates_dir   = data_path("fish", "probe_rates"),                   # <sample>_probe_rates.csv
-  fish_vs_expression_pr  = data_path("fish", "probe_rates", "average_FISH.csv"),
   her2_edata             = data_path("expression", "HER2_edata_new_batches.csv"),
   her2_pdata             = data_path("expression", "HER2_pdata_new_batches.csv"),
   her2_batches_edata     = data_path("expression", "HER2_batches_edata.csv"),   # has gene.name/Chr/Start/End columns
-  her2_batches_design    = data_path("expression", "HER2_batches_design.csv"),
   dcis_neg_edata         = data_path("expression", "DCIS_neg_edata.csv"),
   dcis_neg_pdata         = data_path("expression", "DCIS_neg_pdata.csv"),
   batch4_raw_reads       = data_path("expression", "batch4_raw_reads.csv"),

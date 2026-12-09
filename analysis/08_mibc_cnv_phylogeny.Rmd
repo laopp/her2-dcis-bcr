@@ -1,7 +1,6 @@
 ---
 title: "DCIS with microinvasion (MIBC cohort): CNV inference from RNA and phylogeny"
 author: "Peipei Lu"
-date: "Started May 9, 2019"
 output:
   html_document:
     toc: true
@@ -12,9 +11,10 @@ params:
   qc_sample: 1               # sample shown in the logR QC histograms
 ---
 
-The same CNV workflow as `03_cnv_calling_phylogeny_her2.Rmd`, applied to the
-DCIS-with-microinvasion cohort. Two differences from the HER2 version, both
-kept from the original script:
+The same CNV workflow as `05_cnv_calling_phylogeny.Rmd`, applied to the
+DCIS-with-microinvasion (MIBC) cohort, whose patients (e.g. 15783) are not
+among the six HER2 patients. Two differences from the HER2 version, both kept
+from the original script:
 
 * neighbouring segments are merged only if they are exactly adjacent
   (`merge_rule = "adjacent"`), with no same-arm requirement;
@@ -99,18 +99,6 @@ plot.phylo(treeRatchet, main = "pratchet")
 
 ```{r cellscape-pratchet}
 plot_cellscape_tree(treeRatchet, tree.input, cnv_data, k = 4, seed = SEED, clone_title = "cluster",
-                    display_node_ids = TRUE)
-```
-
-```{r distance-trees}
-dm <- dist.ml(phylo_data)
-treeUPGMA <- upgma(dm)
-treeNJ <- NJ(dm)
-plot(treeUPGMA, main = "UPGMA")
-```
-
-```{r cellscape-upgma}
-plot_cellscape_tree(treeUPGMA, tree.input, cnv_data, k = 4, seed = SEED, clone_title = "cluster",
                     display_node_ids = TRUE)
 ```
 

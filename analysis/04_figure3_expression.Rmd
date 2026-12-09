@@ -1,0 +1,122 @@
+---
+title: "Figure 3: expression of HER2-amplified vs. non-amplified DCIS"
+author: "Peipei Lu"
+output:
+  html_document:
+    toc: true
+---
+
+Six-patient cohort (all batches, batch-corrected).
+
+| Output | Paper |
+|---|---|
+| PCA per patient | Figure 3a |
+| Differential expression DCIS_amp vs. DCIS_noamp; interferon-stimulated genes | Figure 3b-c |
+| PCA of all samples after batch correction | Suppl. Fig. 6 |
+| Interferon-stimulated gene heatmap incl. IDC_amp | Suppl. Fig. 7a |
+
+Needs `results/objects/expression_data.rds` (`01_prepare_expression_data.R`).
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE)
+source(here::here("config.R"))
+source(here::here("R", "utils.R"))
+source(here::here("R", "expression_helpers.R"))
+library(ggplot2)
+library(DESeq2)
+library(FactoMineR)
+library(factoextra)
+library(ComplexHeatmap)
+
+expr <- readRDS(results_path("objects", "expression_data.rds"))
+cohort <- expr$cohort
+mat <- expr$mat # batch-corrected VST used for the paper
+isg <- interferon_genes()
+patient_levels <- c("p1", "p2", "p3", "p5", "p9", "p10")
+```
+
+## Batch correction (Suppl. Fig. 6)
+
+```{r batch-correction}
+dds <- run_deseq(cohort$edata_DCIS_2, cohort$pdata_DCIS_2, ~ patient.id + type)
+vsd_bc <- vst(dds, blind = FALSE)
+assay(vsd_bc) <- batch_corrected_vst(vsd_bc)
+# REVIEW: Suppl. Fig. 6 is coloured by patient; the original code used batch.
+plotPCA(vsd_bc, intgroup = "batch") + labs(col = "batch")
+```
+
+## PCA per patient (Figure 3a)
+
+```{r pca-per-patient}
+# REVIEW: the original took the matrix columns of all NL + DCIS samples but the
+# labels of the DCIS-only table; `mat` is subset to the same DCIS samples here.
+pd <- cohort$pdata_DCIS_4
+annot <- data.frame(patient = as.factor(pd$patient.id), type = as.factor(pd$type),
+                    batch = as.factor(pd$batch))
+plot_pca_by_patient(pca_input(mat[, cohort$idx_DCIS_4], annot), pd$patient, n_sup = 3, pointsize = 8,
+                    theme = theme(text = element_text(size = 30), axis.title = element_text(size = 25),
+                                  axis.text.x = element_text(size = 0), axis.text.y = element_text(size = 0),
+                                  legend.text = element_text(size = 18), legend.title = element_text(size = 20)))
+```
+
+## Differential expression and interferon-stimulated genes (Figure 3b-c)
+
+```{r de}
+# REVIEW: as in the original, the DE results come from `dds` (NL + DCIS, not
+# batch-corrected), not from the batch-corrected `dds_mat` below.
+resSig <- significant_genes(results(dds, contrast = c("type", "DCIS_amp", "DCIS_noamp")))
+write.csv(as.data.frame(resSig), results_path("figure3", "de_dcis_amp_vs_noamp.csv"))
+
+# REVIEW: 2^VST is rounded and used as counts (not a standard approach).
+dcis <- grep("DCIS", cohort$pdata_DCIS_2$type)
+pdata_mat <- cohort$pdata_DCIS_2[dcis, ]
+drop <- old_batch_699(pdata_mat)
+mat2 <- without_cols(round(2^mat, digits = 0)[, dcis], drop)
+pdata_mat <- without_rows(pdata_mat, drop)
+vsd_mat <- vst_matrix(run_deseq(mat2, pdata_mat, ~ patient.id + type))
+
+ord <- sample_order(pdata_mat, "type", c("DCIS_noamp", "DCIS_int", "DCIS_amp"), "patient.id", patient_levels)
+write.csv(centred_gene_matrix(vsd_mat, isg, ord),
+          results_path("figure3", "interferon_genes_dcis.csv")) # heatmap drawn with ClustVis
+```
+
+## Interferon-stimulated genes in DCIS and IDC (Suppl. Fig. 7a)
+
+```{r isg-idc, fig.width = 12, fig.height = 8}
+edata_IDC <- read.csv(paths$idc_edata, header = TRUE)
+pdata_idc <- read.csv(paths$pdata_dcis_2_idc, header = TRUE, row.names = 1)
+vsd_idc <- vst(run_deseq(cbind(cohort$edata_DCIS_2, edata_IDC[, -1]), pdata_idc, ~ patient.id + type),
+               blind = FALSE)
+
+# REVIEW: the original indexed a matrix holding different samples here; the
+# batch-corrected VST of this data set is used instead.
+mat_idc <- batch_corrected_vst(vsd_idc)
+sel <- grep("DCIS|IDC", pdata_idc$type)
+pd <- pdata_idc[sel, ]
+drop <- old_batch_699(pd)
+mat_idc <- without_cols(mat_idc[, sel], drop)
+pd <- without_rows(pd, drop)
+
+# REVIEW: Suppl. Fig. 7a shows DCIS_noamp, DCIS_amp and IDC_amp only; this
+# keeps the samples of the original code (it also had DCIS_int and IDC_noamp).
+ord <- sample_order(pd, "type", c("DCIS_noamp", "DCIS_int", "DCIS_amp", "IDC_noamp", "IDC_amp"),
+                    "patient.id", patient_levels)
+xx <- pd[ord, ]
+sigGene <- centred_gene_matrix(mat_idc, isg, ord)
+
+patient_colours <- c(p1 = "dodgerblue3", p2 = "brown4", p3 = "aquamarine4",
+                     p5 = "purple4", p9 = "lightsalmon2", p10 = "indianred4")
+ha <- HeatmapAnnotation(
+  patient = as.character(xx$patient.id), type = as.character(xx$type),
+  annotation_legend_param = list(type = list(at = c("DCIS_noamp", "DCIS_amp", "IDC_noamp", "IDC_amp")),
+                                 patient = list(at = names(patient_colours))),
+  col = list(patient = patient_colours)
+)
+draw(Heatmap(as.matrix(sigGene), cluster_columns = FALSE, clustering_method_rows = "ward.D2",
+             column_names_gp = gpar(fontsize = 2), row_names_gp = gpar(fontsize = 10),
+             top_annotation = ha))
+```
+
+```{r session-info}
+sessionInfo()
+```

@@ -1,0 +1,114 @@
+---
+title: "Figure 4: CNVs in HER2-amplified vs. non-amplified DCIS"
+author: "Peipei Lu"
+output:
+  html_document:
+    toc: true
+---
+
+Cohort-level summaries of the per-patient CNV calls.
+
+| Output | Paper |
+|---|---|
+| Number of CNVs per DCIS group | Figure 4a |
+| CNVs unique to DCIS_noamp, unique to DCIS_amp, or shared | Figure 4b |
+| Arm-level CNV frequency, DCIS_amp and DCIS_noamp | Figure 4d |
+
+Needs `results/objects/expression_data.rds` (`01_prepare_expression_data.R`)
+and the per-patient `*_cn.input.csv` tables from `05_cnv_calling_phylogeny.Rmd`
+in `data/cnv/cn_input/`, with `sample.type.csv` and `segments_percent.csv`.
+The phylogenies (Figure 4c) are made by `05_cnv_calling_phylogeny.Rmd`.
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE)
+source(here::here("config.R"))
+source(here::here("R", "utils.R"))
+source(here::here("R", "cnv_helpers.R"))
+library(ggplot2)
+library(GenVisR)
+
+pdata_DCIS_2 <- readRDS(results_path("objects", "expression_data.rds"))$cohort$pdata_DCIS_2
+patient_names <- c("21873" = "patient 1", "15615" = "patient 2", "2484" = "patient 3",
+                   "699" = "patient 5", "2216" = "patient 9", "18246" = "patient 10")
+```
+
+## Number of CNVs per DCIS group (Figure 4a)
+
+```{r cnv-count}
+# The first 27 rows of each table are the arms of chr1-15.
+cn.files <- read_cn_inputs(paths$cn_input_dir, n_rows = 27)
+segs <- do.call(rbind, lapply(names(cn.files), function(f) {
+  calls <- cn.files[[f]][, -(1:5)]
+  colnames(calls) <- sub(".locap3", "", colnames(calls))
+  out <- data.frame(patient = sub("_cn.input.csv", "", f), sample = colnames(calls),
+                    n.segs = colSums(calls != 0), stringsAsFactors = FALSE)
+  out[grep("DCIS", out$sample), ]
+}))
+
+# DCIS group from the sample table, plus seven samples missing from it.
+supp.type <- c("15615_DCIS1" = "DCIS_noamp", "2484_DCIS2" = "DCIS_noamp", "2484_DCIS3" = "DCIS_amp",
+               "2484_DCIS5" = "DCIS_amp", "2484_DCIS12" = "DCIS_int", "2484_DCIS13" = "DCIS_int",
+               "2484_DCIS17" = "DCIS_int")
+segs$type <- as.character(pdata_DCIS_2$type[match(segs$sample, as.character(pdata_DCIS_2$cap_name))])
+segs$type[segs$sample %in% names(supp.type)] <- supp.type[segs$sample[segs$sample %in% names(supp.type)]]
+segs$type[is.na(segs$type)] <- "DCIS"
+
+segs$patient <- factor(unname(patient_names[segs$patient]), levels = unname(patient_names), ordered = TRUE)
+stopifnot(!anyNA(segs$patient))
+segs$DCIS_group <- factor(segs$type, levels = c("DCIS_noamp", "DCIS_int", "DCIS_amp"), ordered = TRUE)
+write.csv(segs, results_path("figure4", "cnv_count_per_sample.csv"), row.names = FALSE)
+
+ggplot(segs, aes(x = DCIS_group, y = n.segs, fill = DCIS_group)) +
+  ylab("Number of CNVs") +
+  geom_boxplot() +
+  geom_jitter(shape = 16, position = position_jitter(0.2)) +
+  facet_wrap(~ patient) +
+  theme(axis.title.x = element_blank(), axis.text.x = element_blank(), axis.ticks.x = element_blank(),
+        axis.title.y = element_text(size = 14), axis.text.y = element_text(size = 15),
+        text = element_text(size = 20)) +
+  scale_fill_manual(values = c("springgreen3", "dodgerblue1", "purple2"))
+```
+
+## Unique and shared CNVs (Figure 4b)
+
+```{r cnv-shared}
+sp <- read.csv(paths$segments_percent, header = TRUE)
+sp <- sp[19:36, ] # rows for the ">= 2 CNVs" definition
+sp$patient <- factor(gsub("p", "patient ", sp$patient), levels = unname(patient_names), ordered = TRUE)
+sp$type.of.CNVs <- factor(sp$type.of.CNVs, levels = c("DCIS_noamp-uniq", "DCIS_amp-uniq", "shared"),
+                          ordered = TRUE)
+
+ggplot(sp, aes(x = patient, y = percent, fill = type.of.CNVs)) + xlab("") +
+  geom_bar(position = "fill", stat = "identity") +
+  scale_y_continuous(labels = scales::percent_format()) +
+  ylab("CNVs_percentage") +
+  theme(axis.title.y = element_text(size = 18), axis.text.x = element_text(size = 12),
+        axis.text.y = element_text(size = 12), legend.title = element_text(size = 12))
+```
+
+## Arm-level CNV frequency (Figure 4d)
+
+```{r arm-frequency}
+sample.type <- read.csv(file.path(paths$cn_input_dir, "sample.type.csv"), header = TRUE)
+cn.noamp <- bind_samples(cn.files, sample.type$sample[grep("noamp", sample.type$type)])
+cn.amp <- bind_samples(cn.files, sample.type$sample[grep("_amp", sample.type$type)])
+
+# REVIEW: `chr_arm` was never defined in the original scripts; see data/README.md.
+chr_arm <- read.csv(paths$chr_arm, header = TRUE)
+# Dotted lines: Q3 + 1.5*IQR recurrence cut-offs (published values).
+plot_arm_frequency(cn.amp, chr_arm, cutoff = 0.5025)
+plot_arm_frequency(cn.noamp, chr_arm, cutoff = 0.385)
+
+amp.freq2 <- cn_frequency_long(cn_frequency(cn.amp))
+outlier_threshold(amp.freq2$frequency) # published: 50.25
+plot_frequency_histogram(
+  cn_frequency_long(cn_frequency(cn.noamp)), fill = "springgreen3", published_cutoff = 38.5,
+  cutoff_label_x = 36, title = "Frequency distribution of CNVs in DCIS_noamp samples",
+  highlights = data.frame(x = c(53, 39), label_x = c(53, 39), line = TRUE,
+                          label = c("1q+ (53%)", "8p- (39%)"), colour = "red")
+)
+```
+
+```{r session-info}
+sessionInfo()
+```

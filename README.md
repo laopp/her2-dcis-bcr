@@ -35,7 +35,7 @@ The study asks:
 * **HER2 status per duct.** HER2 FISH signals were counted per cell. Ducts were
   classified as non-amplified (`DCIS_noamp`), intermediate (`DCIS_int`) or
   amplified (`DCIS_amp`) with a Bayesian classifier on the signal
-  distributions (script 05, Supplementary Figures 2, 3 and 4).
+  distributions (script 02, Supplementary Figures 2-4).
 * **Expression.** About 500 cells per duct were laser-capture microdissected
   from FFPE sections and profiled with Smart-3SEQ 3' RNA sequencing. That gives
   93 samples from the six patients (6 normal, 38 DCIS_noamp, 7 DCIS_int,
@@ -44,7 +44,8 @@ The study asks:
 * **Controls.** 30 DCIS ducts (`DCIS_neg`) from 10 ER-positive, HER2-negative
   patients.
 * **Copy number.** CNVs were inferred from the RNA data (CNVkit on expression,
-  multi-sample segmentation, filtered by consistency under added noise). Low-pass
+  multi-sample segmentation, filtered by consistency under added noise; scripts
+  05-07). Low-pass
   whole-genome sequencing of matched samples from four patients was used to
   validate the calls.
 
@@ -69,68 +70,52 @@ See the paper for full results and statistics.
 
 ## How the code is organized
 
-The scripts follow the questions above. Paths, package loading and clear coding
-errors have been fixed. Places where the code was ambiguous, or where a fix
-could change a result, are marked `REVIEW:` in the code and listed in
-[REVIEW_NOTES.md](REVIEW_NOTES.md).
-
-## Layout
+The scripts run in numeric order: data preparation first, then one script per
+figure in paper order. Shared code lives in `R/`. Places where the code was
+ambiguous, or where a fix could change a result, are marked `REVIEW:` in the
+code and listed in [REVIEW_NOTES.md](REVIEW_NOTES.md).
 
 ```
-config.R                 all input/output paths, noise settings, random seed
-install_packages.R       installs the R packages below
-R/utils.R                shared helpers (PCA, sample ordering, DE filtering, ...)
-R/cnv_helpers.R          CNV-from-RNA pipeline (CNVkit input, multipcf, noise filter, trees)
-analysis/                the five analysis scripts, run in numeric order
-tests/                   checks that the refactored helpers match the original code
-data/                    input data, not tracked (see data/README.md)
-results/                 outputs, not tracked
+config.R                     input/output paths, noise settings, random seed
+install_packages.R           installs the R packages below
+R/utils.R                    general helpers (PCA, sample ordering, DE filtering, ...)
+R/expression_helpers.R       loading and combining the expression data, DESeq2 steps
+R/fish_helpers.R             FISH signal tables, Bayesian posterior, density plots
+R/genome_heatmap_helpers.R   binned-expression heatmaps along the genome (Figure 2)
+R/cnv_helpers.R              CNV calling from RNA, noise filter, trees, arm frequencies
+analysis/                    the analysis scripts, below
+tests/                       checks that the helpers reproduce the original code
+data/                        input data, not tracked (see data/README.md)
+results/                     outputs, not tracked
 ```
 
-## Scripts
-
-| Script | Paper figure | What it does | Main outputs |
-|---|---|---|---|
-| `analysis/01_her2_expression_analysis.Rmd` | Figure 3 (PCA, differential expression); CNV counts (Figure 4) | Smart-3SEQ processing and wrangling: FISH vs. ERBB2 expression, DESeq2/VST, PCA per patient, DE HER2-amp vs. non-amp DCIS, PAM classifier, chr17q and interferon-gene heatmaps, batch-4 integration and batch correction, DCIS vs. IDC, number of CNVs per DCIS group | heatmap matrices for ClustVis (`results/heatmaps/`), `results/objects/dcis_batch4_integrated.rds`, CNV-count plots |
-| `analysis/02_figure2_expression_cnv_heatmaps.R` | Figure 2 | Expression in 0.5 Mb bins relative to matched normal, per chromosome, cohort-level and per patient; ERBB2 amplicon gene heatmap | `results/figure2/*.pdf` |
-| `analysis/03_cnv_calling_phylogeny_her2.Rmd` | Figures 4 and 5b | CNV calling from RNA (CNVkit + multipcf) with noise-based filtering, phylogenies (pratchet, bab, UPGMA, NJ, cellscape, pvclust), arm-level CNV frequencies in amp / non-amp / HER2-negative DCIS | `results/cnv/cn_input/<patient>_cn.input.csv`, tree and frequency plots |
-| `analysis/04_cnv_calling_phylogeny_mibc.Rmd` | supplementary (to confirm) | The same CNV workflow for the DCIS-with-microinvasion cohort | `results/cnv/mibc_cn_input/`, trees |
-| `analysis/05_fish_signal_distribution.Rmd` | Supplementary Figures 2, 3 and 4 | HER2 FISH signals/cell: reference distributions, Bayesian posterior of amplification, per-patient densities, PCA of per-region distributions | `results/fish/density_plot.pdf`, `results/fish/pca_plot.pdf` |
-
-Figure mapping: Figure 2 = script 02, Figure 3 = script 01 (PCA and
-differential expression), Figures 4 and 5b = script 03. Script 01 section 7
-draws the CNV-count plots for Figure 4 from script 03's output.
-
-Supplementary material (from the paper's Additional file 1):
-
-| Item | Content | Script |
+| Script | Paper | What it does |
 |---|---|---|
-| Suppl. Fig. 1 | FISH image analysis pipeline (segmentation, signal counting) | not in this repo |
-| Suppl. Fig. 2 | ERBB2 signal/cell density, reference DCIS_noamp vs. DCIS_amp | 05 |
-| Suppl. Fig. 3 | ERBB2 signal/cell density per region, per patient | 05 |
-| Suppl. Fig. 4 | PCA of per-region FISH signal distributions, per patient | 05 |
-| Suppl. Fig. 5 | CNV-from-RNA workflow (CNVkit, multi-sample segmentation, noise filter) | 03 / 04 (`R/cnv_helpers.R`) |
-| Suppl. Fig. 6 | PCA of all samples after batch correction, coloured by patient | 01 section 6 |
-| Suppl. Fig. 7a | Interferon-stimulated gene heatmap, DCIS and IDC | 01 section 6 |
-| Suppl. Fig. 7b, 8 | ISG scores (singscore), TCGA comparison | not in this repo |
-| Suppl. Fig. 9 | Smart-3SEQ vs. WGS copy-number comparison | Smart-3SEQ side: 03; WGS (QDNAseq): not in this repo |
-| Suppl. Fig. 10 | Phylogenies and CNV heatmaps per patient (cellscape) | 03 |
-| Suppl. Fig. 11 | MYC expression | not in this repo |
-| Suppl. Fig. 12b | Phylogenies with IDC samples | 03 (IDC samples added to the input) |
-| Suppl. Fig. 13, 14 | TCGA copy-number views from cBioPortal | not code |
-| Suppl. Fig. 15 | CNV calls in HER2-negative DCIS per patient | 03 helpers on the HER2-negative tables |
-| Suppl. Table 1 | Posterior probability non-amplified / amplified by signals/cell | 05 |
+| `01_prepare_expression_data.R` | | Loads and combines the Smart-3SEQ data sets (original batches, batch 4, HER2-negative patients) and the batch-corrected matrix; saves `results/objects/expression_data.rds` |
+| `02_fish_her2_status.Rmd` | Fig. 1d; Suppl. Figs. 2-4; Suppl. Table 1 | FISH vs. ERBB2 expression; signal/cell distributions; Bayesian probability of a cell being amplified; PCA of per-region distributions |
+| `03_figure2_chr17_heatmaps.R` | Fig. 2 | Expression in 0.5 Mb bins relative to matched normal, per chromosome and per patient; ERBB2-amplicon and 17q gene heatmaps |
+| `04_figure3_expression.Rmd` | Fig. 3; Suppl. Figs. 6, 7a | Batch correction, PCA per patient, DE DCIS_amp vs. DCIS_noamp, interferon-stimulated genes |
+| `05_cnv_calling_phylogeny.Rmd` | Fig. 4c; Suppl. Figs. 5, 10 | Per patient: CNVkit input, multi-sample segmentation, noise filter, CNV calls, phylogeny |
+| `06_figure4_cnv_burden.Rmd` | Fig. 4a, 4b, 4d | CNVs per DCIS group, unique vs. shared CNVs, arm-level CNV frequencies |
+| `07_figure5_her2_negative.Rmd` | Fig. 5a (to confirm), 5b | PAM classifier vs. HER2-negative DCIS; CNV frequencies in HER2-negative DCIS |
+| `08_mibc_cnv_phylogeny.Rmd` | | The same CNV workflow for the DCIS-with-microinvasion cohort |
 
-### Dependencies between scripts
+Not produced by this code: Suppl. Fig. 1 (FISH image analysis), the ISG
+scores in Suppl. Figs. 7b and 8, the WGS side of Suppl. Fig. 9, Suppl. Fig. 11
+(MYC) and the cBioPortal views in Suppl. Figs. 13-14. Heatmaps marked "drawn
+with ClustVis" are exported as matrices for [ClustVis](https://biit.cs.ut.ee/clustvis/).
+
+### Data flow
 
 ```
-05 (FISH)    independent
-01 section 6 -> results/objects/dcis_batch4_integrated.rds -> 02
-03 / 04      CNVkit .cnr -> segment tables -> *_cn.input.csv -> 01 section 7, 03 sections 5-6
+data/expression ──> 01 ──> expression_data.rds ──> 03, 04, 06, 07
+data/fish ─────────> 02
+CNVkit .cnr ──────> 05 (per patient) ──> <patient>_cn.input.csv ──> 06
+data/cnv/her2_neg_test_table ──> 07
 ```
 
-CNVkit runs outside R. Scripts 03 and 04 write its input tables (section 1)
-and read its `.cnr` output (section 2).
+CNVkit runs outside R. Script 05 writes its input tables (section 1) and reads
+its `.cnr` output (section 2).
 
 ## Running
 
@@ -140,21 +125,23 @@ and read its `.cnr` output (section 2).
 3. From the repository root:
 
 ```r
-rmarkdown::render("analysis/01_her2_expression_analysis.Rmd")
-source("analysis/02_figure2_expression_cnv_heatmaps.R")
+source("analysis/01_prepare_expression_data.R")
+rmarkdown::render("analysis/02_fish_her2_status.Rmd")
+source("analysis/03_figure2_chr17_heatmaps.R")
+rmarkdown::render("analysis/04_figure3_expression.Rmd")
 for (p in c("21873", "15615", "2484", "699", "2216", "18246")) {
-  rmarkdown::render("analysis/03_cnv_calling_phylogeny_her2.Rmd",
-                    params = list(patient_id = p),
-                    output_file = paste0("03_cnv_", p, ".html"))
+  rmarkdown::render("analysis/05_cnv_calling_phylogeny.Rmd", params = list(patient_id = p),
+                    output_file = paste0("05_cnv_", p, ".html"))
 }
-rmarkdown::render("analysis/04_cnv_calling_phylogeny_mibc.Rmd")
-rmarkdown::render("analysis/05_fish_signal_distribution.Rmd")
+rmarkdown::render("analysis/06_figure4_cnv_burden.Rmd")
+rmarkdown::render("analysis/07_figure5_her2_negative.Rmd")
 ```
 
-Scripts 03 and 04 skip the slow CNVkit-prep and segmentation steps unless
+Script 05 skips the slow CNVkit-prep and segmentation steps unless
 `run_cnvkit_prep = TRUE` / `run_segmentation = TRUE` is passed in `params`.
 
-To check the helpers: `Rscript tests/test_helpers_match_original.R`
+To check the helpers against the original code:
+`Rscript tests/test_helpers_match_original.R`
 
 ## R packages
 
@@ -175,5 +162,5 @@ Package versions used for the paper were not recorded. Each Rmd ends with
 * The noise tables, `pratchet`, `kmeans` and `pvclust` are random. The
   original runs were not seeded, so reruns reproduce the method, not the exact
   random draws. `SEED` in `config.R` makes new runs repeatable.
-* Heatmaps for the paper were drawn with [ClustVis](https://biit.cs.ut.ee/clustvis/)
-  from the matrices that script 01 writes to `results/heatmaps/`.
+* The DE in the code uses DESeq2; the paper's Methods also describe a linear
+  mixed model (lme4) for DCIS_noamp vs. DCIS_amp, which is not in these scripts.
