@@ -99,9 +99,27 @@ results/                 outputs, not tracked
 
 Figure mapping: Figure 2 = script 02, Figure 3 = script 01 (PCA and
 differential expression), Figures 4 and 5b = script 03. Script 01 section 7
-draws the CNV-count plots for Figure 4 from script 03's output. Script 05
-(FISH signal distribution) makes Supplementary Figures 2 and 3. The remaining
-sections feed other supplementary figures.
+draws the CNV-count plots for Figure 4 from script 03's output.
+
+Supplementary material (from the paper's Additional file 1):
+
+| Item | Content | Script |
+|---|---|---|
+| Suppl. Fig. 1 | FISH image analysis pipeline (segmentation, signal counting) | not in this repo |
+| Suppl. Fig. 2 | ERBB2 signal/cell density, reference DCIS_noamp vs. DCIS_amp | 05 |
+| Suppl. Fig. 3 | ERBB2 signal/cell density per region, per patient | 05 |
+| Suppl. Fig. 4 | PCA of per-region FISH signal distributions, per patient | 05 |
+| Suppl. Fig. 5 | CNV-from-RNA workflow (CNVkit, multi-sample segmentation, noise filter) | 03 / 04 (`R/cnv_helpers.R`) |
+| Suppl. Fig. 6 | PCA of all samples after batch correction, coloured by patient | 01 section 6 |
+| Suppl. Fig. 7a | Interferon-stimulated gene heatmap, DCIS and IDC | 01 section 6 |
+| Suppl. Fig. 7b, 8 | ISG scores (singscore), TCGA comparison | not in this repo |
+| Suppl. Fig. 9 | Smart-3SEQ vs. WGS copy-number comparison | Smart-3SEQ side: 03; WGS (QDNAseq): not in this repo |
+| Suppl. Fig. 10 | Phylogenies and CNV heatmaps per patient (cellscape) | 03 |
+| Suppl. Fig. 11 | MYC expression | not in this repo |
+| Suppl. Fig. 12b | Phylogenies with IDC samples | 03 (IDC samples added to the input) |
+| Suppl. Fig. 13, 14 | TCGA copy-number views from cBioPortal | not code |
+| Suppl. Fig. 15 | CNV calls in HER2-negative DCIS per patient | 03 helpers on the HER2-negative tables |
+| Suppl. Table 1 | Posterior probability non-amplified / amplified by signals/cell | 05 |
 
 ### Dependencies between scripts
 

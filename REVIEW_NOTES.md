@@ -109,6 +109,47 @@ These affect results, so they were left alone and only flagged.
   so the published trees and clusters cannot be reproduced exactly. A seed
   (`SEED` in `config.R`) is now set for new runs.
 
+## D. Checked against the published supplementary material
+
+Compared with Additional file 1 (supplementary figures and tables). No code
+was changed as a result; these are notes for you to confirm.
+
+**Matches the code**
+
+* Suppl. Fig. 5 (CNV workflow): 50% purity, gain ≥ 2.25 / loss ≤ 1.75 copies,
+  two Gaussian-noise runs, keep calls seen in ≥ 2 of 3 runs. This is what
+  `discretize_cn()` and `filter_cn_with_noise()` do (the code uses `< 1.75`
+  for loss, a boundary-only difference).
+* Suppl. Table 1 (FISH posterior) shows `Inf` for amp at 9 and 10 signals.
+  That is exactly what the marginal-probability quirk in B15 produces, so the
+  published table came from this code. The class assignments (amp) are not
+  affected.
+* Suppl. Fig. 4 (FISH PCA) has 7 regions for patient 2 and DCIS_int regions
+  for patient 3. This matches the label lists in the code, not the ones in the
+  notes (B19), so keeping the code version was right.
+* Suppl. Fig. 7a shows interferon-stimulated genes, which supports fix A6
+  (`tt$Gene.symbol`; the original `rownames(tt)` would select no genes).
+* Figure 4d / 5b labels (1q+ 53%, 8p- 39%, 6q- 67%, 11q- 67%) match the
+  hard-coded annotations in script 03.
+
+**Differs from the code as written**
+
+* D1. Suppl. Fig. 10 trees and heatmaps show chromosomes 1-15 only (the paper's
+  Methods also say only chr1-15 were used for phylogeny). Script 03 builds the
+  trees from every row of `cn.input`. Elsewhere the code keeps `[1:27, ]`,
+  which is the 27 arms of chr1-15, so the trees were probably built from a
+  table cut to those rows.
+* D2. Suppl. Fig. 10 colours the samples by type (Normal / DCIS_noamp /
+  DCIS_amp) and includes the normal sample as the root. `plot_cellscape_tree()`
+  colours by k-means cluster (k = 4), as in the original script.
+* D3. Suppl. Fig. 6 colours the PCA by patient. The code calls
+  `plotPCA(..., intgroup = "batch")`.
+* D4. Suppl. Fig. 7a has three groups (DCIS_noamp, DCIS_amp, IDC_amp) in one
+  heatmap with clustered rows. The code's type order also includes DCIS_int and
+  IDC_noamp, and the four-block version has an IDC_noamp block (columns 85-89).
+  The published version looks like the single-heatmap `ht` with IDC_noamp (and
+  possibly DCIS_int) samples removed.
+
 ## C. Clean-up with no effect on results
 
 * Hard-coded Windows/Mac paths and `setwd()` replaced by `config.R`
