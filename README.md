@@ -97,10 +97,11 @@ results/                     outputs, not tracked
 | `04_figure3_expression.Rmd` | Fig. 3; Suppl. Figs. 6, 7a | Batch correction, PCA per patient, DE DCIS_amp vs. DCIS_noamp, interferon-stimulated genes |
 | `05_cnv_calling_phylogeny.Rmd` | Fig. 4c; Suppl. Figs. 5, 10 | Per patient: CNVkit input, multi-sample segmentation, noise filter, CNV calls, phylogeny |
 | `06_figure4_cnv_burden.Rmd` | Fig. 4a, 4b, 4d | CNVs per DCIS group, unique vs. shared CNVs, arm-level CNV frequencies |
-| `07_figure5_her2_negative.Rmd` | Fig. 5a (to confirm), 5b | PAM classifier vs. HER2-negative DCIS; CNV frequencies in HER2-negative DCIS |
+| `07_figure5_her2_negative.Rmd` | Fig. 5b | CNV frequencies in HER2-negative DCIS; also a PAM classifier vs. HER2-negative DCIS that is not in the paper |
 | `08_mibc_cnv_phylogeny.Rmd` | | The same CNV workflow for the DCIS-with-microinvasion cohort |
 
-Not produced by this code: Suppl. Fig. 1 (FISH image analysis), the ISG
+Not produced by this code: Fig. 5a (ECM genes from DE of DCIS_noamp vs. DCIS_neg
+and ToppFun), Suppl. Fig. 1 (FISH image analysis), the ISG
 scores in Suppl. Figs. 7b and 8, the WGS side of Suppl. Fig. 9, Suppl. Fig. 11
 (MYC) and the cBioPortal views in Suppl. Figs. 13-14. Heatmaps marked "drawn
 with ClustVis" are exported as matrices for [ClustVis](https://biit.cs.ut.ee/clustvis/).

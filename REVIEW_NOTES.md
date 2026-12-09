@@ -13,7 +13,7 @@ Original file → new script(s):
 
 | Original | Now |
 |---|---|
-| `HER2 sketch.Rmd` | `01_prepare_expression_data.R` (loading), `02` (FISH vs. expression), `03` (chr17q heatmaps), `04` (Figure 3), `06` (CNV counts, Figure 4a-b), `07` (PAM) |
+| `HER2 sketch.Rmd` | `01_prepare_expression_data.R` (loading), `02` (FISH vs. expression), `03` (chr17q heatmaps), `04` (Figure 3), `06` (CNV counts, Figure 4a-b), `07` (PAM, not in the paper) |
 | `cnv_HER2.R` | `03_figure2_chr17_heatmaps.R` |
 | `CNV prediction in RNA data.Rmd` | `05_cnv_calling_phylogeny.Rmd`, `06` (Figure 4d), `07` (Figure 5b) |
 | `FISH probability.Rmd` | `02_fish_her2_status.Rmd` |
@@ -73,6 +73,9 @@ samples, so the figures were probably made by running chunks interactively.
 * B10. 03: the ERBB2 amplicon is hard-coded rows `45832:46093`.
 * B11. 03: count tables are joined to gene coordinates by position.
 * B12. 06: `segments_percent.csv` rows 19-36 are hard-coded.
+* B19. `significant_genes()` keeps |log2FC| > 0.7, as the original code did,
+  but the paper's Methods say > 0.75. Genes with |log2FC| between 0.7 and
+  0.75 are in the code's lists and not in the paper's definition.
 
 **FISH (02)**
 
@@ -96,7 +99,11 @@ samples, so the figures were probably made by running chunks interactively.
 
 ## C. Still open
 
-* C1. Is the PAM-gene heatmap (07) Figure 5a?
+* C1. Figure 5a has no code here. Its legend: mean-centred expression of ECM
+  organization/interaction genes in NL_neg, NL_pos, DCIS_neg and DCIS_noamp,
+  picked by ToppFun from the genes up in DCIS_noamp vs. DCIS_neg. No script
+  runs that DE contrast. The PAM-gene heatmap in 07 is not Figure 5a: it uses
+  pamr genes and also shows EN, DCIS_int and DCIS_amp.
 
 ## D. Checked against the supplementary material
 

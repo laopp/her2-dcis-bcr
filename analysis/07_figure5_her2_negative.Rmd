@@ -11,7 +11,7 @@ HER2-negative patients (`DCIS_neg`).
 
 | Output | Paper |
 |---|---|
-| PAM classifier DCIS_neg vs. HER2-positive DCIS; heatmap of the PAM genes across tissue types | Figure 5a (to confirm) |
+| PAM classifier DCIS_neg vs. HER2-positive DCIS; heatmap of the PAM genes across tissue types | not in the paper (Figure 5a is the ECM-gene heatmap, made outside these scripts) |
 | Arm-level CNV frequency in DCIS_neg | Figure 5b |
 | CNV calls per HER2-negative patient | Suppl. Fig. 15 (from `05_cnv_calling_phylogeny.Rmd` run on these patients) |
 
