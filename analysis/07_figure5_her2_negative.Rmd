@@ -33,13 +33,8 @@ colnames(sample.type)[1] <- "sample"
 cn.DCIS <- bind_samples(cn.files.comb, sample.type$sample[grep("DCIS", sample.type$type)])
 
 chr_arm <- read.csv(paths$chr_arm, header = TRUE) # see data/README.md
+recurrence_cutoff(cn.DCIS, published = 45.875)
 plot_arm_frequency(cn.DCIS, chr_arm, cutoff = 0.45875)
-plot_frequency_histogram(
-  cn_frequency_long(cn_frequency(cn.DCIS)), fill = "lightyellow2", published_cutoff = 45.875,
-  title = "Frequency distribution of CNVs in DCIS_neg samples",
-  highlights = data.frame(x = c(67, 67), label_x = c(64, 67), line = c(TRUE, FALSE),
-                          label = c("6q- (67%)", "11q- (67%)"), colour = "blue")
-)
 ```
 
 ```{r session-info}

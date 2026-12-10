@@ -95,18 +95,12 @@ cn.amp <- bind_samples(cn.files, sample.type$sample[grep("_amp", sample.type$typ
 
 # REVIEW: `chr_arm` was never defined in the original scripts; see data/README.md.
 chr_arm <- read.csv(paths$chr_arm, header = TRUE)
-# Dotted lines: Q3 + 1.5*IQR recurrence cut-offs (published values).
+# Dotted lines: Q3 + 1.5*IQR recurrence cut-offs (published values, checked
+# against the data).
+recurrence_cutoff(cn.amp, published = 50.25)
+recurrence_cutoff(cn.noamp, published = 38.5)
 plot_arm_frequency(cn.amp, chr_arm, cutoff = 0.5025)
 plot_arm_frequency(cn.noamp, chr_arm, cutoff = 0.385)
-
-amp.freq2 <- cn_frequency_long(cn_frequency(cn.amp))
-outlier_threshold(amp.freq2$frequency) # published: 50.25
-plot_frequency_histogram(
-  cn_frequency_long(cn_frequency(cn.noamp)), fill = "springgreen3", published_cutoff = 38.5,
-  cutoff_label_x = 36, title = "Frequency distribution of CNVs in DCIS_noamp samples",
-  highlights = data.frame(x = c(53, 39), label_x = c(53, 39), line = TRUE,
-                          label = c("1q+ (53%)", "8p- (39%)"), colour = "red")
-)
 ```
 
 ```{r session-info}

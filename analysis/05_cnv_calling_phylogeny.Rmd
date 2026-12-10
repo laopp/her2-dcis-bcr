@@ -19,6 +19,8 @@ Infers copy-number variants (CNVs) from the Smart-3SEQ counts of one patient
 | Output | Paper |
 |---|---|
 | CNV-calling workflow | Suppl. Fig. 5 |
+| Genome-wide CNV heatmap (Smart-3SEQ side) | Suppl. Fig. 9a |
+| CNV calls per sample, HER2-negative patients | Suppl. Fig. 15 |
 | Phylogeny and CNV heatmap per patient | Figure 4c, Suppl. Fig. 10 |
 | `results/cnv/cn_input/<patient>_cn.input.csv` | input to `06_figure4_cnv_burden.Rmd` |
 
@@ -90,9 +92,9 @@ test.table <- read_test_tables(test_table_dir, patient_id)
 cn.input <- filter_cn_with_noise(test.table)
 write.csv(cn.input, results_path("cnv", "cn_input", paste0(patient_id, "_cn.input.csv")))
 
-plotFreq(segments = cn.input, thres.gain = 0.2, thres.loss = -0.2, main = paste(patient_id, "filtered"))
-plotAberration(cn.input, thres.gain = 0.2, main = patient_id, mar = c(4, 6, 5, 1))
+# Genome-wide CNV heatmap, the Smart-3SEQ side of Suppl. Fig. 9a.
 plotHeatmap(cn.input, upper.lim = 0.2, mar = c(4, 6, 5, 2), main = paste0(patient_id, "_Smart-3seq"))
+
 ```
 
 ### Drop CNVs called in only one sample
@@ -107,6 +109,7 @@ if (file.exists(master)) {
   cn.input <- read.csv(master, header = TRUE, row.names = 1, stringsAsFactors = FALSE)
 }
 cn.input <- filter_singleton_cnvs(cn.input)
+# CNV calls per sample, as in Suppl. Fig. 15 (HER2-negative patients).
 plotAberration(cn.input, thres.gain = 0.2, main = patient_id, mar = c(4, 6, 5, 2))
 ```
 
@@ -136,7 +139,6 @@ if (params$tree_method == "bab") {
   tree <- pratchet(phylo_data, k = 25)
 }
 tree <- root_on_sample(tree, normal)
-plot.phylo(tree, main = paste(patient_id, params$tree_method))
 ```
 
 ```{r cellscape}

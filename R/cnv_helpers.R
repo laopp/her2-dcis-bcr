@@ -69,7 +69,6 @@ read_cnr_log2 <- function(cnr_dir) {
   if (!all(same_bins)) stop("CNVkit .cnr files do not share the same bins: ", cnr_dir)
   out <- cnr[[1]][, 1:4]
   for (i in seq_along(cnr)) out[[gsub(".cnr", "", basename(files[i]))]] <- cnr[[i]][, 5]
-  attr(out, "bins") <- cnr
   out
 }
 
@@ -143,7 +142,6 @@ call_cn_segments <- function(cnr_dir, gamma = 20, min_length = 1e7) {
 
   # Re-centre each sample on its median, since some samples shift overall.
   for (i in 6:ncol(test)) test[, i] <- test[, i] - median(test[, i])
-  segment_logR <- test
 
   for (j in 6:ncol(test)) test[, j] <- discretize_cn(test[, j])
 
@@ -152,24 +150,7 @@ call_cn_segments <- function(cnr_dir, gamma = 20, min_length = 1e7) {
   test <- test[!seq_len(nrow(test)) %in% index.rm, ]
   test <- merge_adjacent_segments(test)
 
-  attr(test, "bin_log2") <- attr(cnr.log2, "bins")
-  attr(test, "segment_logR") <- segment_logR
   test
-}
-
-#' Histograms of bin-level and segment-level logR for one sample (QC).
-plot_logR_distribution <- function(bin_log2, segment_logR) {
-  title_for <- function(label, x) {
-    sprintf("%s logR: mean=%s, median=%s", label,
-            round(mean(x), 2), round(median(x), 2))
-  }
-  p1 <- ggplot2::ggplot() + ggplot2::aes(bin_log2) +
-    ggplot2::geom_histogram(binwidth = 0.05, colour = "black", fill = "white") +
-    ggplot2::xlab("logR") + ggplot2::ggtitle(title_for("bin", bin_log2))
-  p2 <- ggplot2::ggplot() + ggplot2::aes(segment_logR) +
-    ggplot2::geom_histogram(binwidth = 0.01, colour = "black", fill = "white") +
-    ggplot2::xlab("logR") + ggplot2::ggtitle(title_for("segment", segment_logR))
-  gridExtra::grid.arrange(p1, p2, nrow = 1)
 }
 
 # ---- 5. Noise-based filtering ------------------------------------------------
@@ -436,41 +417,15 @@ to_cnfreq_input <- function(cn, chr_arm) {
              stringsAsFactors = FALSE)
 }
 
-#' Histogram of arm-level CNV frequencies with the Q3 + 1.5*IQR cut-off and the
-#' recurrent arms highlighted.
-#'
-#' @param published_cutoff value used for the paper's figure. The cut-off is also
-#'   recomputed from the data and a warning is raised if they disagree.
-#' @param highlights data.frame(x, label, colour) of arms to mark
-plot_frequency_histogram <- function(freq_long, fill, title, published_cutoff,
-                                     highlights = NULL, cutoff_label_x = published_cutoff) {
-  computed <- outlier_threshold(freq_long$frequency)
-  if (abs(computed - published_cutoff) > 0.01) {
+#' Q3 + 1.5*IQR of the non-zero arm frequencies (%), the recurrence cut-off.
+#' Warns if it differs from the value used for the published figure.
+recurrence_cutoff <- function(cn, published) {
+  computed <- outlier_threshold(cn_frequency_long(cn_frequency(cn))$frequency)
+  if (abs(computed - published) > 0.01) {
     warning(sprintf("Q3 + 1.5*IQR from the data is %.3f; the published cut-off is %.3f.",
-                    computed, published_cutoff))
+                    computed, published))
   }
-  g <- ggplot2::ggplot(freq_long, ggplot2::aes(x = frequency)) +
-    ggplot2::geom_histogram(bins = 50, color = "black", fill = fill) +
-    ggplot2::ggtitle(title) + ggplot2::xlab("frequency (%)") + ggplot2::ylab("number of CNVs") +
-    ggplot2::geom_vline(xintercept = published_cutoff, linetype = "dashed", linewidth = 0.5, color = "#000000") +
-    ggplot2::annotate("text", x = cutoff_label_x, y = 3, label = "\nQ3 + 1.5\u00D7IQR",
-                      color = "black", angle = 90, size = 5)
-  if (!is.null(highlights)) {
-    for (r in seq_len(nrow(highlights))) {
-      h <- highlights[r, ]
-      if (isTRUE(h$line)) {
-        g <- g + ggplot2::geom_vline(xintercept = h$x, linetype = "dashed", linewidth = 0.5, color = "#FC4E07")
-      }
-      g <- g + ggplot2::annotate("text", x = h$label_x, y = 3, label = paste0("\n", h$label),
-                                 color = h$colour, angle = 90, size = 5)
-    }
-  }
-  g + ggplot2::theme_classic() +
-    ggplot2::theme(text = ggplot2::element_text(size = 20),
-                   axis.title = ggplot2::element_text(size = 20),
-                   axis.text.x = ggplot2::element_text(size = 20),
-                   axis.text.y = ggplot2::element_text(size = 20),
-                   plot.title = ggplot2::element_text(size = 20))
+  computed
 }
 
 #' GenVisR gain/loss frequency plot of an arm x sample CN matrix, with the

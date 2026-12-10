@@ -3,7 +3,7 @@
 # (every Rmd prints it at the end) or use renv::snapshot().
 
 cran <- c("here", "rmarkdown", "knitr", "testthat", "remotes", "BiocManager",
-          "ggplot2", "reshape2", "dplyr", "plyr", "stringr", "purrr", "gridExtra",
+          "ggplot2", "reshape2", "dplyr", "plyr", "stringr", "purrr",
           "FactoMineR", "factoextra", "gplots", "phangorn", "pvclust",
           "dendextend", "ggfortify", "scales")
 bioc <- c("DESeq2", "limma", "edgeR", "ComplexHeatmap", "SummarizedExperiment",

@@ -112,6 +112,12 @@ recurrent-arm labels in Figures 4d and 5b.
   heatmap. It is not Figure 5a (different genes; also shows EN, DCIS_int and
   DCIS_amp), so the HER2-negative expression data are no longer loaded.
 * Colouring trees by k-means cluster (the paper colours by sample type).
+* Diagnostic plots with no figure: per-patient `plotFreq` and the pre-filter
+  `plotAberration` (05), the plain `plot.phylo` tree (05; cellscape draws the
+  published tree), the bin/segment logR histograms, and the CNV-frequency
+  histograms (06, 07). The Q3 + 1.5*IQR cut-offs those histograms showed are
+  still computed and checked against the published values
+  (`recurrence_cutoff()`).
 
 * DCIS vs. IDC comparison on the HER2_batches data (PCA per patient, DE
   IDC_amp vs. IDC_noamp), and the related design file.
