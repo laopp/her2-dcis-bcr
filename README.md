@@ -51,20 +51,23 @@ The study asks:
 
 ## Key findings
 
-* ERBB2 expression tracks the HER2 FISH signal per region (Figure 1d). The
-  inferred CNVs show recurrent 17q gains around ERBB2, often with TOP2A
-  (Figure 2).
-* Patient is the main source of expression variation. Within each patient,
-  amplified and non-amplified ducts separate. HER2-amplified DCIS
-  up-regulates proliferation and interferon-stimulated genes (Figure 3).
+* ERBB2 expression tracks the HER2 FISH signal per region (Figure 1d; FISH
+  classification in Suppl. Figs. 2-4 and Suppl. Table 1). The inferred CNVs
+  show recurrent 17q gains around ERBB2, often with TOP2A (Figure 2a-b).
+* Patient is the main source of expression variation (Suppl. Fig. 6). Within
+  each patient, amplified and non-amplified ducts separate (Figure 3a).
+  HER2-amplified DCIS up-regulates proliferation and interferon-stimulated
+  genes (Figure 3b-c, Suppl. Fig. 7a).
 * HER2-amplified DCIS carries more CNVs than non-amplified DCIS from the same
-  patient. 1q gain and 8p loss are already present in non-amplified ducts, so
-  they can precede HER2 amplification. Phylogenies show distinct amplified and
-  intermediate subclones (Figure 4).
+  patient (Figure 4a-b; RNA-based CNV calls in Suppl. Fig. 5, checked against
+  WGS in Suppl. Fig. 9). 1q gain and 8p loss are already present in
+  non-amplified ducts, so they can precede HER2 amplification (Figure 4d).
+  Phylogenies show distinct amplified and intermediate subclones (Figure 4c,
+  Suppl. Fig. 10).
 * Compared with HER2-negative patients' DCIS, non-amplified DCIS from
   HER2-positive patients keeps extracellular-matrix and PI3K-Akt genes
-  expressed. DCIS from HER2-negative patients most often loses 6q and 11q
-  (Figure 5).
+  expressed (Figure 5a). DCIS from HER2-negative patients most often loses 6q
+  and 11q (Figure 5b, Suppl. Fig. 15).
 
 See the paper for full results and statistics.
 
@@ -89,7 +92,7 @@ data/                        input data, not tracked (see data/README.md)
 results/                     outputs, not tracked
 ```
 
-| Script | Paper | What it does |
+| Script | Figure | What it does |
 |---|---|---|
 | `01_prepare_expression_data.R` | | Loads and combines the Smart-3SEQ data sets (original batches and batch 4) and the batch-corrected matrix; saves `results/objects/expression_data.rds` |
 | `02_fish_her2_status.Rmd` | Fig. 1d; Suppl. Figs. 2-4; Suppl. Table 1 | FISH vs. ERBB2 expression; signal/cell distributions; Bayesian probability of a cell being amplified; PCA of per-region distributions |

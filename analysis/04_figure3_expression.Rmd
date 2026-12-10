@@ -8,7 +8,7 @@ output:
 
 Six-patient cohort (all batches, batch-corrected).
 
-| Output | Paper |
+| Output | Figure |
 |---|---|
 | PCA per patient | Figure 3a |
 | Differential expression DCIS_amp vs. DCIS_noamp; interferon-stimulated genes | Figure 3b-c |

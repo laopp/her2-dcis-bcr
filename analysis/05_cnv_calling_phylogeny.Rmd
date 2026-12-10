@@ -16,7 +16,7 @@ params:
 Infers copy-number variants (CNVs) from the Smart-3SEQ counts of one patient
 (`params$patient_id`) and builds the phylogeny of its samples.
 
-| Output | Paper |
+| Output | Figure |
 |---|---|
 | CNV-calling workflow | Suppl. Fig. 5 |
 | Genome-wide CNV heatmap (Smart-3SEQ side) | Suppl. Fig. 9a |

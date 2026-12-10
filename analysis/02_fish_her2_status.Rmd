@@ -9,7 +9,7 @@ output:
 Classifies cells and DCIS regions as HER2 non-amplified or amplified from the
 per-cell ERBB2 (green) FISH signal counts, and checks FISH against expression.
 
-| Output | Paper |
+| Output | Figure |
 |---|---|
 | ERBB2 expression vs. FISH signal per region | Figure 1d |
 | Signal/cell density, reference non-amplified vs. amplified | Suppl. Fig. 2 |

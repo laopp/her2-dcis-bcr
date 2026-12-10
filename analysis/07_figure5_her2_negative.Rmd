@@ -8,7 +8,7 @@ output:
 
 Arm-level CNV frequencies in DCIS of HER2-negative patients (`DCIS_neg`).
 
-| Output | Paper |
+| Output | Figure |
 |---|---|
 | Arm-level CNV frequency in DCIS_neg | Figure 5b |
 | CNV calls per HER2-negative patient | Suppl. Fig. 15 (from `05_cnv_calling_phylogeny.Rmd` run on these patients) |

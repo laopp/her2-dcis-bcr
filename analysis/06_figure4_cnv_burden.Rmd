@@ -8,7 +8,7 @@ output:
 
 Cohort-level summaries of the per-patient CNV calls.
 
-| Output | Paper |
+| Output | Figure |
 |---|---|
 | Number of CNVs per DCIS group | Figure 4a |
 | CNVs unique to DCIS_noamp, unique to DCIS_amp, or shared | Figure 4b |
