@@ -13,7 +13,7 @@ Original file → new script(s):
 
 | Original | Now |
 |---|---|
-| `HER2 sketch.Rmd` | `01_prepare_expression_data.R` (loading), `02` (FISH vs. expression), `03` (chr17q heatmaps), `04` (Figure 3), `06` (CNV counts, Figure 4a-b); PAM classifier removed (not in the paper) |
+| `HER2 sketch.Rmd` | `01_prepare_expression_data.R` (loading), `02` (FISH vs. expression), `04` (Figure 3), `06` (CNV counts, Figure 4a-b); PAM classifier removed (not in the paper) |
 | `cnv_HER2.R` | `03_figure2_chr17_heatmaps.R` |
 | `CNV prediction in RNA data.Rmd` | `05_cnv_calling_phylogeny.Rmd`, `06` (Figure 4d), `07` (Figure 5b) |
 | `FISH probability.Rmd` | `02_fish_her2_status.Rmd` |
@@ -64,8 +64,6 @@ samples, so the figures were probably made by running chunks interactively.
 * B8. 04: the DE results come from `dds` (NL + DCIS, not batch-corrected), not
   from the batch-corrected `dds_mat`. The paper's Methods also mention an lme4
   mixed model, which is not in these scripts.
-* B9. 03: chr17 genes are picked by row position from `HER2_batches_edata.csv`
-  (warning if the gene order differs); the 17q cut-off assumes sorted rows.
 * B10. 03: the ERBB2 amplicon is hard-coded rows `45832:46093`.
 * B11. 03: count tables are joined to gene coordinates by position.
 * B12. 06: `segments_percent.csv` rows 19-36 are hard-coded.
@@ -112,6 +110,8 @@ recurrent-arm labels in Figures 4d and 5b.
   heatmap. It is not Figure 5a (different genes; also shows EN, DCIS_int and
   DCIS_amp), so the HER2-negative expression data are no longer loaded.
 * Colouring trees by k-means cluster (the paper colours by sample type).
+* The chr17q rlog gene heatmap of the original batches (`HER2 sketch.Rmd`);
+  Figure 2 comes from `cnv_HER2.R` only.
 * Diagnostic plots with no figure: per-patient `plotFreq` and the pre-filter
   `plotAberration` (05), the plain `plot.phylo` tree (05; cellscape draws the
   published tree), the bin/segment logR histograms, and the CNV-frequency

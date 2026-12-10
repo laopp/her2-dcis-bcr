@@ -26,15 +26,6 @@ load_her2_original_batches <- function() {
   list(edata = edata, pdata = pdata)
 }
 
-#' DCIS samples of the original batches, without patients 512 and 411.
-dcis_original_batches <- function(orig) {
-  idx <- grep("DCIS", orig$pdata$type)
-  edata <- orig$edata[, idx]
-  pdata <- orig$pdata[idx, ]
-  list(edata = without_cols(edata, grep("512|411", colnames(edata))),
-       pdata = without_rows(pdata, grep("512|411", pdata$patient)))
-}
-
 #' The six-patient HER2 cohort used for the paper: NL + DCIS from the original
 #' batches plus the batch-4 DCIS (patients 19-18246 and 17-699).
 #'

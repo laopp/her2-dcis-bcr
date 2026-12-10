@@ -93,7 +93,7 @@ results/                     outputs, not tracked
 |---|---|---|
 | `01_prepare_expression_data.R` | | Loads and combines the Smart-3SEQ data sets (original batches and batch 4) and the batch-corrected matrix; saves `results/objects/expression_data.rds` |
 | `02_fish_her2_status.Rmd` | Fig. 1d; Suppl. Figs. 2-4; Suppl. Table 1 | FISH vs. ERBB2 expression; signal/cell distributions; Bayesian probability of a cell being amplified; PCA of per-region distributions |
-| `03_figure2_chr17_heatmaps.R` | Fig. 2 | Expression in 0.5 Mb bins relative to matched normal, per chromosome and per patient; ERBB2-amplicon and 17q gene heatmaps |
+| `03_figure2_chr17_heatmaps.R` | Fig. 2 | Expression in 0.5 Mb bins relative to matched normal, per chromosome and per patient; ERBB2-amplicon gene heatmap |
 | `04_figure3_expression.Rmd` | Fig. 3; Suppl. Figs. 6, 7a | Batch correction, PCA per patient, DE DCIS_amp vs. DCIS_noamp, interferon-stimulated genes |
 | `05_cnv_calling_phylogeny.Rmd` | Fig. 4c; Suppl. Figs. 5, 9a (RNA side), 10, 15 | Per patient: CNVkit input, multi-sample segmentation, noise filter, CNV calls, phylogeny |
 | `06_figure4_cnv_burden.Rmd` | Fig. 4a, 4b, 4d | CNVs per DCIS group, unique vs. shared CNVs, arm-level CNV frequencies |

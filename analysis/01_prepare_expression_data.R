@@ -3,7 +3,6 @@
 # Step 1: load and combine the Smart-3SEQ expression data.
 #
 # Writes results/objects/expression_data.rds, which the figure scripts read:
-#   dcis     DCIS of the original batches, without patients 512 and 411
 #   cohort   the six-patient cohort used in the paper (adds batch 4)
 #   mat      batch-corrected VST of cohort$edata_DCIS_2 used for the paper
 #
@@ -22,5 +21,5 @@ cohort <- build_her2_cohort(orig)
 mat <- as.matrix(read.csv(paths$batch_corrected_mat, header = TRUE, row.names = 1))
 stopifnot(ncol(mat) == nrow(cohort$pdata_DCIS_2))
 
-saveRDS(list(dcis = dcis_original_batches(orig), cohort = cohort, mat = mat),
+saveRDS(list(cohort = cohort, mat = mat),
         results_path("objects", "expression_data.rds"))

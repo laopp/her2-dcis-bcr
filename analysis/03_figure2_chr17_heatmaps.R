@@ -7,7 +7,6 @@
 #   results/figure2/heatmap_by_chr.pdf               all patients (edata1/pdata1)
 #   results/figure2/<patient>_heatmap_by_chr.pdf     one per patient
 #   results/figure2/HER2_amplicon_gene_heatmap.pdf   ERBB2 amplicon genes per patient
-#   results/figure2/chr17q_gene_heatmap.pdf          17q genes per patient (original batches)
 #
 # Needs results/objects/expression_data.rds (analysis/01_prepare_expression_data.R).
 # Run from the repository root:  Rscript analysis/03_figure2_chr17_heatmaps.R
@@ -59,15 +58,14 @@ colramp <- colorRampPalette(c("blue", "black", "yellow"))(19)
 dcis_order <- c("DCIS_noamp", "DCIS_int", "DCIS_amp")
 
 #' One heatmap per patient: genes relative to the patient's DCIS_noamp mean.
-per_patient_gene_heatmaps <- function(x, pdata, file, transpose, ...) {
-  pdf(file, width = 10, height = if (transpose) 1.8 else 7)
+per_patient_gene_heatmaps <- function(x, pdata, file, ...) {
+  pdf(file, width = 10, height = 1.8)
   on.exit(dev.off())
   for (p in unique(pdata$patient)) {
     id <- patient_samples(pdata$patient, p)
     pp <- center_on_reference(x[, id], which(pdata$type[id] == "DCIS_noamp"))
     pp <- pp[, sample_order(pdata[id, ], "type", dcis_order)]
-    if (transpose) pp <- t(pp)
-    heatmap.2(as.matrix(pp), Rowv = FALSE, Colv = FALSE, dendrogram = "none", trace = "none",
+    heatmap.2(as.matrix(t(pp)), Rowv = FALSE, Colv = FALSE, dendrogram = "none", trace = "none",
               col = colramp, scale = "none", ...)
   }
 }
@@ -80,25 +78,5 @@ amplicon <- amplicon[rowSums(amplicon) > 0, ]
 message("Amplicon genes: ", rownames(amplicon)[1], " ... ", rownames(amplicon)[nrow(amplicon)])
 vsd <- vst_matrix(run_deseq(cohort$edata_DCIS_4, cohort$pdata_DCIS_4, ~ type))
 per_patient_gene_heatmaps(vsd[rownames(vsd) %in% rownames(amplicon), ], cohort$pdata_DCIS_4,
-                          results_path("figure2", "HER2_amplicon_gene_heatmap.pdf"), transpose = TRUE,
+                          results_path("figure2", "HER2_amplicon_gene_heatmap.pdf"),
                           key = FALSE, labRow = NULL, keysize = 0.3, offsetCol = 0, cexCol = 0.4)
-
-# chr17q genes, DCIS of the original batches (rlog).
-# REVIEW: chr17 genes are picked by row position from HER2_batches_edata.csv,
-# assuming both tables list the same genes in the same order; the 17q cut-off
-# assumes the rows are sorted by position.
-dcis <- expr$dcis
-if (!identical(make.names(edata_chr$gene.name, unique = TRUE), rownames(dcis$edata))) {
-  warning("Gene order differs between HER2_batches_edata.csv and HER2_edata_new_batches.csv.")
-}
-chr17_genes <- rownames(dcis$edata)[grep("chr17", edata_chr$Chr)]
-rl <- DESeq2::rlog(as.matrix(dcis$edata), blind = FALSE)
-rownames(rl) <- rownames(dcis$edata)
-rl <- rl[rowSums(rl != 0) > 0, ]
-chr17_rowm <- rl[rownames(rl) %in% chr17_genes, ]
-colnames(chr17_rowm) <- rownames(dcis$pdata)
-edata_17 <- edata_chr[edata_chr$gene.name %in% rownames(chr17_rowm), ]
-gene_start <- as.numeric(vapply(strsplit(as.character(edata_17$Start), ";", fixed = TRUE), `[`, character(1), 1))
-chr17q_rowm <- chr17_rowm[min(which(gene_start >= 25100000)):nrow(chr17_rowm), ]
-per_patient_gene_heatmaps(chr17q_rowm, dcis$pdata, results_path("figure2", "chr17q_gene_heatmap.pdf"),
-                          transpose = FALSE, main = "chr17q gene heatmap")
